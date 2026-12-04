@@ -1,0 +1,77 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="RXR-B-V">
+  <link name="base_link">
+    </link>
+  <link name="Link1">
+    </link>
+  <joint name="J1" type="revolute">
+    <origin xyz="0 0 0.1915" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="Link1" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.0194" upper="3.0194" effort="60" velocity="3.14" />
+  </joint>
+  <link name="Link2">
+    </link>
+  <joint name="J2" type="revolute">
+    <origin xyz="0 0 0" rpy="-1.57079632679489 -1.5707963267949 0" />
+    <parent link="Link1" />
+    <child link="Link2" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.6109" upper="3.1067" effort="60" velocity="3.14" />
+  </joint>
+  <link name="Link3">
+    </link>
+  <joint name="J3" type="revolute">
+    <origin xyz="0 -0.322 0" rpy="1.5707963267949 1.5707963267949 0" />
+    <parent link="Link2" />
+    <child link="Link3" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.0194" upper="3.0194" effort="30" velocity="3.925" />
+  </joint>
+  <link name="Link4">
+    </link>
+  <joint name="J4" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5707963267949 0 0" />
+    <parent link="Link3" />
+    <child link="Link4" />
+    <axis xyz="0 0 1" />
+    <limit lower="-2.2689" upper="0.2618" effort="30" velocity="3.925" />
+  </joint>
+  <link name="Link5">
+    </link>
+  <joint name="J5" type="revolute">
+    <origin xyz="0 0.2755 0" rpy="-1.5707963267949 0 0" />
+    <parent link="Link4" />
+    <child link="Link5" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.0194" upper="3.0194" effort="10" velocity="3.925" />
+  </joint>
+  <link name="Link6">
+    </link>
+  <joint name="J6" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5707963267949 -1.5707963267949 0" />
+    <parent link="Link5" />
+    <child link="Link6" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.9599" upper="0.9599" effort="10" velocity="3.925" />
+  </joint>
+  <link name="Link7">
+    </link>
+  <joint name="J7" type="revolute">
+    <origin xyz="0.0155 0 0" rpy="1.5708 1.5708 0" />
+    <parent link="Link6" />
+    <child link="Link7" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.6109" upper="1.9024" effort="10" velocity="3.925" />
+  </joint>
+  <link name="Link8">
+    </link>
+  <joint name="J8" type="fixed">
+    <origin xyz="0.000150519230103591 0.101800004117148 0.00015051923068905" rpy="-1.5707963267949 0 0" />
+    <parent link="Link7" />
+    <child link="Link8" />
+    <axis xyz="0 0 1" />
+    <limit lower="0" upper="0" effort="0" velocity="0" />
+  </joint>
+</robot>

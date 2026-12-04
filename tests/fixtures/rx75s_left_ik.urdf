@@ -1,0 +1,86 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="RXL75S-6F-4C">
+  <link name="l_baselink">
+    </link>
+  <link name="l_link1">
+    </link>
+  <joint name="l_joint1" type="revolute">
+    <origin xyz="0 0 0.1855" rpy="0 0 0" />
+    <parent link="l_baselink" />
+    <child link="l_link1" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.054" upper="3.054" effort="60" velocity="3.14" />
+  </joint>
+  <link name="l_link2">
+    </link>
+  <joint name="l_joint2" type="revolute">
+    <origin xyz="0 0 0" rpy="-1.5708 -1.5708 0" />
+    <parent link="l_link1" />
+    <child link="l_link2" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.261" upper="3.054" effort="60" velocity="3.14" />
+  </joint>
+  <link name="l_link3">
+    </link>
+  <joint name="l_joint3" type="revolute">
+    <origin xyz="0 -0.292 0" rpy="1.5708 -1.5708 0" />
+    <parent link="l_link2" />
+    <child link="l_link3" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.054" upper="3.054" effort="30" velocity="3.926" />
+  </joint>
+  <link name="l_link4">
+    </link>
+  <joint name="l_joint4" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 0 0" />
+    <parent link="l_link3" />
+    <child link="l_link4" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.832" upper="1.832" effort="30" velocity="3.926" />
+  </joint>
+  <link name="l_link5">
+    </link>
+  <joint name="l_joint5" type="revolute">
+    <origin xyz="0 0.294 0" rpy="1.5708 1.5708 3.14" />
+    <parent link="l_link4" />
+    <child link="l_link5" />
+    <axis xyz="0 0 1" />
+    <limit lower="-2.967" upper="2.967" effort="10" velocity="3.926" />
+  </joint>
+  <link name="l_link6">
+    </link>
+  <joint name="l_joint6" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 -1.5708 0" />
+    <parent link="l_link5" />
+    <child link="l_link6" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.134" upper="0.349" effort="10" velocity="3.926" />
+  </joint>
+  <link name="l_link7">
+    </link>
+  <joint name="l_joint7" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 -1.5708 0" />
+    <parent link="l_link6" />
+    <child link="l_link7" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.745" upper="1.57" effort="10" velocity="3.926" />
+  </joint>
+  <link name="l_link8">
+    </link>
+  <joint name="l_joint8" type="fixed">
+    <origin xyz="0 -0.105 1.0897E-05" rpy="1.5708 0 0" />
+    <parent link="l_link7" />
+    <child link="l_link8" />
+    <axis xyz="0 0 0" />
+  </joint>
+  <link name="l_link9">
+    </link>
+  <joint name="l_joint9" type="revolute">
+    <origin xyz="0 -0.022 -0.0382" rpy="3.1416 0 -1.5708" />
+    <parent link="l_link6" />
+    <child link="l_link9" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.134" upper="0.349" effort="10" velocity="3.926" />
+    <mimic joint="l_joint6" multiplier="1" offset="0" />
+  </joint>
+</robot>

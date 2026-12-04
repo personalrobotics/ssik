@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="GEN62-B-C4">
+  <link name="base_link">
+    </link>
+  <link name="link_1">
+    </link>
+  <joint name="joint_1" type="revolute">
+    <origin xyz="0 0 0.1335" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="link_1" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.01941960595019" upper="3.01941960595019" effort="30" velocity="3.926" />
+  </joint>
+  <link name="link_2">
+    </link>
+  <joint name="joint_2" type="revolute">
+    <origin xyz="0 0.0035 0" rpy="-1.5707963268 -1.3629276129 0" />
+    <parent link="link_1" />
+    <child link="link_2" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.7627825445142729" upper="1.7627825445142729" effort="30" velocity="3.926" />
+  </joint>
+  <link name="link_3">
+    </link>
+  <joint name="joint_3" type="revolute">
+    <origin xyz="0.26265 0 0" rpy="0 0 -0.2249729406" />
+    <parent link="link_2" />
+    <child link="link_3" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.5410520681182421" upper="3.01941960595019" effort="10" velocity="3.926" />
+  </joint>
+  <link name="link_4">
+    </link>
+  <joint name="joint_4" type="revolute">
+    <origin xyz="0.29004 0 0" rpy="0 0 0.0171042267" />
+    <parent link="link_3" />
+    <child link="link_4" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.0297442586766543" upper="1.9373154697137058" effort="3" velocity="3.14" />
+  </joint>
+  <link name="link_5">
+    </link>
+  <joint name="joint_5" type="revolute">
+    <origin xyz="0.05 0 0" rpy="-0.7853981634 -1.5707963268 -0.7853981634" />
+    <parent link="link_4" />
+    <child link="link_5" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.53588974175501" upper="1.53588974175501" effort="3" velocity="3.14" />
+  </joint>
+  <link name="link_6">
+    </link>
+  <joint name="joint_6" type="revolute">
+    <origin xyz="0 0.063 0" rpy="-1.5707963268 0 0" />
+    <parent link="link_5" />
+    <child link="link_6" />
+    <axis xyz="0 0 1" />
+    <limit lower="-6.283185307179586" upper="6.283185307179586" effort="3" velocity="3.14" />
+  </joint>
+</robot>

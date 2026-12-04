@@ -236,12 +236,23 @@ sols = franka_panda_ik.solve(T_target)        # every analytical IK branch
 </details>
 
 <details>
-<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (2 arms)</summary>
+<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (13 arms)</summary>
 
 | Module | Arm | Class | base_link | ee_link |
 |---|---|---|---|---|
 | `rm75_ik` | Realman RM75 | approximate-SRS 7R | `base_link` | `link_7` |
 | `gen72_ik` | Realman GEN72 | approximately-spherical-shoulder 7R | `base_link` | `Link7` |
+| `eco62_ik` | Realman ECO62 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `eco63_ik` | Realman ECO63 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `eco65_ik` | Realman ECO65 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `gen62_ik` | Realman GEN62 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `rm65_ik` | Realman RM65 | non-Pieper 6R | `base_link` | `link_6` |
+| `rml63ii_ik` | Realman RML63 II | non-Pieper 6R | `base_link` | `link_6` |
+| `rml63iii_ik` | Realman RML63 III | non-Pieper 6R | `base_link` | `link_6` |
+| `rx75_left_ik` | Realman RX75 (left) | approximately-spherical-shoulder 7R | `base_link` | `Link7` |
+| `rx75_right_ik` | Realman RX75 (right) | approximately-spherical-shoulder 7R | `base_link` | `Link7` |
+| `rx75s_left_ik` | Realman RX75S (left) | approximately-spherical-shoulder 7R | `l_baselink` | `l_link7` |
+| `rx75s_right_ik` | Realman RX75S (right) | approximately-spherical-shoulder 7R | `r_baselink` | `r_link7` |
 
 </details>
 

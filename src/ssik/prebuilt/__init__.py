@@ -105,6 +105,17 @@ _LEGACY_ALIASES: dict[str, str] = {
     "xmatesr3_ik": "rokae.xmatesr3_ik",
     "viperx300s_ik": "trossen.viperx300s_ik",
     "widowx250s_ik": "trossen.widowx250s_ik",
+    "eco62_ik": "realman.eco62_ik",
+    "eco63_ik": "realman.eco63_ik",
+    "eco65_ik": "realman.eco65_ik",
+    "gen62_ik": "realman.gen62_ik",
+    "rm65_ik": "realman.rm65_ik",
+    "rml63ii_ik": "realman.rml63ii_ik",
+    "rml63iii_ik": "realman.rml63iii_ik",
+    "rx75_left_ik": "realman.rx75_left_ik",
+    "rx75_right_ik": "realman.rx75_right_ik",
+    "rx75s_left_ik": "realman.rx75s_left_ik",
+    "rx75s_right_ik": "realman.rx75s_right_ik",
 }
 
 _PKG = __name__  # "ssik.prebuilt"

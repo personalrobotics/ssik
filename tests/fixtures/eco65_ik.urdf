@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="ECO65-B">
+  <link name="base_link">
+    </link>
+  <link name="link_1">
+    </link>
+  <joint name="joint_1" type="revolute">
+    <origin xyz="0 0 0.1625" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="link_1" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.106686" upper="3.106686" effort="60" velocity="3.141593" />
+  </joint>
+  <link name="link_2">
+    </link>
+  <joint name="joint_2" type="revolute">
+    <origin xyz="-0.086 0 0" rpy="0 -1.5708 -1.5708" />
+    <parent link="link_1" />
+    <child link="link_2" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.106686" upper="2.356194" effort="60" velocity="3.141593" />
+  </joint>
+  <link name="link_3">
+    </link>
+  <joint name="joint_3" type="revolute">
+    <origin xyz="0.26 0 0" rpy="0 0 0" />
+    <parent link="link_2" />
+    <child link="link_3" />
+    <axis xyz="0 0 1" />
+    <limit lower="-2.792527" upper="2.530727" effort="30" velocity="3.926991" />
+  </joint>
+  <link name="link_4">
+    </link>
+  <joint name="joint_4" type="revolute">
+    <origin xyz="0.24 0 -0.05888" rpy="0 0 1.5708" />
+    <parent link="link_3" />
+    <child link="link_4" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.106686" upper="3.106686" effort="10" velocity="3.926991" />
+  </joint>
+  <link name="link_5">
+    </link>
+  <joint name="joint_5" type="revolute">
+    <origin xyz="0 -0.11 0" rpy="1.5708 0 0" />
+    <parent link="link_4" />
+    <child link="link_5" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.106686" upper="3.106686" effort="10" velocity="3.926991" />
+  </joint>
+  <link name="link_6">
+    </link>
+  <joint name="joint_6" type="revolute">
+    <origin xyz="0 0.0795 0" rpy="-1.5708 0 0" />
+    <parent link="link_5" />
+    <child link="link_6" />
+    <axis xyz="0 0 1" />
+    <limit lower="-6.283185" upper="6.283185" effort="10" velocity="3.926991" />
+  </joint>
+</robot>
