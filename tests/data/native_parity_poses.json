@@ -173,10 +173,12 @@
     [-1.6930880777483748, -2.9496, 0.9308104161796056, -2.8352766242801324, -1.1638058031703301e-05, -1.0534163378700523]
    ],
    "cells": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    },
    "fast_pins": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    }
   },
   "eco63_ik": {
@@ -231,10 +233,12 @@
     [-1.0355417799198323, -1.5287264096551214, -0.1311041637646683, 2.2920422504029108, 9.402094633941762e-05, 3.066268156358326]
    ],
    "cells": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    },
    "fast_pins": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    }
   },
   "eco65_ik": {
@@ -289,10 +293,12 @@
     [2.057000272084395, 1.4457059470653617, 1.1930637552119825, 1.5039106535814786, -9.272191458804557e-05, -2.186013537948509]
    ],
    "cells": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    },
    "fast_pins": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    }
   },
   "fanuc_crx10ia_ik": {
@@ -1113,10 +1119,16 @@
    "cells": {
     "darwin": [
      "reverse:J"
+    ],
+    "linux": [
+     "reverse:J"
     ]
    },
    "fast_pins": {
     "darwin": [
+     "near_limit/46"
+    ],
+    "linux": [
      "near_limit/46"
     ]
    }
@@ -2924,10 +2936,12 @@
     [-1.2771734815773685, -1.8347238133168802, 8.707479098946995e-05, 1.9834925353801585, 0.00018448717072078, 1.1935540695036462]
    ],
    "cells": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    },
    "fast_pins": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    }
   },
   "rm75_ik": {
@@ -3058,10 +3072,12 @@
     [0.1544166746544421, 2.1594321973944406, 1.3495135855086997, -0.5176099463338704, 1.680770020510448e-05, -0.07224169893406286]
    ],
    "cells": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    },
    "fast_pins": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    }
   },
   "rml63iii_ik": {
@@ -3116,10 +3132,12 @@
     [-1.2065385344191755, -1.859381730983392, -2.6363013213487068, -0.3790648214675279, -1.913464199427846e-05, 5.256592547801644]
    ],
    "cells": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    },
    "fast_pins": {
-    "darwin": []
+    "darwin": [],
+    "linux": []
    }
   },
   "rs007n_ik": {
@@ -3356,10 +3374,16 @@
    "cells": {
     "darwin": [
      "forward:A"
+    ],
+    "linux": [
+     "forward:A"
     ]
    },
    "fast_pins": {
     "darwin": [
+     "near_limit/39"
+    ],
+    "linux": [
      "near_limit/39"
     ]
    }
@@ -3418,10 +3442,16 @@
    "cells": {
     "darwin": [
      "forward:A"
+    ],
+    "linux": [
+     "forward:A"
     ]
    },
    "fast_pins": {
     "darwin": [
+     "near_limit/37"
+    ],
+    "linux": [
      "near_limit/37"
     ]
    }
@@ -3481,10 +3511,19 @@
     "darwin": [
      "forward:A",
      "forward:F"
+    ],
+    "linux": [
+     "forward:A",
+     "forward:F"
     ]
    },
    "fast_pins": {
     "darwin": [
+     "near_limit/30",
+     "near_limit/31",
+     "near_limit/38"
+    ],
+    "linux": [
      "near_limit/30",
      "near_limit/31",
      "near_limit/38"
@@ -3545,10 +3584,16 @@
    "cells": {
     "darwin": [
      "forward:A"
+    ],
+    "linux": [
+     "forward:A"
     ]
    },
    "fast_pins": {
     "darwin": [
+     "near_limit/10"
+    ],
+    "linux": [
      "near_limit/10"
     ]
    }
