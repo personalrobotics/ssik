@@ -134,7 +134,7 @@ LIMIT_OFFSETS = (0.0, 1e-9, 1e-6)
 
 # Gap classes of #626, each owned by one issue.
 CLASSES = {
-    "A": (615, "native spherical-shoulder has no in-limits resolver"),
+    "A": (728, "native spherical-shoulder in-limits resolver misses a limit-boundary sample"),
     "B": (621, "native srs_polished returns out-of-limits configurations"),
     "C": (617, "native RR jointlock has no empty-gated rescue"),
     "D": (622, "the T-perturbation rescue differs between backends"),

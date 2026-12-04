@@ -2669,3 +2669,404 @@ ms_ci95 = 0.000161321
 max_fk = 1.0e-15
 sols_min = 8
 sols_max = 8
+
+[arms.eco62_ik]
+display_name = "Realman ECO62"
+short_name = "ECO62"
+vendor = "realman"
+fixture = "eco62_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (ECO62/ECO62-B, Apache-2.0)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.851, -1.66, -2.43, -2.9, 1.88, 5.19]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.eco62_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.02
+ms_ci95 = 0.01
+max_fk = 8.6e-14
+sols_min = 2
+sols_max = 4
+
+[arms.eco62_ik.eaik]
+supported = true
+family = "6R-THREE_INNER_PARALLEL"
+ms_mean = 0.00350813
+ms_ci95 = 0.000638968
+max_fk = 6.6e-16
+sols_min = 2
+sols_max = 2
+[arms.eco63_ik]
+display_name = "Realman ECO63"
+short_name = "ECO63"
+vendor = "realman"
+fixture = "eco63_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (ECO63/ECO63-B, Apache-2.0)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.851, -1.63, -2.7, -3, 1.95, 5.18]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.eco63_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.01
+ms_ci95 = 0.00
+max_fk = 1.6e-13
+sols_min = 2
+sols_max = 4
+
+[arms.eco63_ik.eaik]
+supported = true
+family = "6R-THREE_INNER_PARALLEL"
+ms_mean = 0.0046091
+ms_ci95 = 0.00142201
+max_fk = 5.7e-16
+sols_min = 2
+sols_max = 2
+[arms.eco65_ik]
+display_name = "Realman ECO65"
+short_name = "ECO65"
+vendor = "realman"
+fixture = "eco65_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (ECO65/ECO65-B, Apache-2.0)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.851, -1.63, -2.57, -3, 1.95, 5.19]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.eco65_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.01
+ms_ci95 = 0.00
+max_fk = 2.6e-13
+sols_min = 2
+sols_max = 4
+
+[arms.eco65_ik.eaik]
+supported = true
+family = "6R-THREE_INNER_PARALLEL"
+ms_mean = 0.00305456
+ms_ci95 = 7.74612e-05
+max_fk = 8.5e-16
+sols_min = 2
+sols_max = 2
+[arms.gen62_ik]
+display_name = "Realman GEN62"
+short_name = "GEN62"
+vendor = "realman"
+fixture = "gen62_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (GEN62/GEN62-B-C4, Apache-2.0)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.827, -0.812, -0.395, -0.981, 0.962, 5.19]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.gen62_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.02
+ms_ci95 = 0.00
+max_fk = 4.6e-15
+sols_min = 2
+sols_max = 4
+
+[arms.gen62_ik.eaik]
+supported = true
+family = "6R-THREE_INNER_PARALLEL"
+ms_mean = 0.00375584
+ms_ci95 = 2.28955e-05
+max_fk = 1.9e-14
+sols_min = 2
+sols_max = 4
+[arms.rm65_ik]
+display_name = "Realman RM65"
+short_name = "RM65"
+vendor = "realman"
+fixture = "rm65_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (RM65/RM65-B, Apache-2.0)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.general_6r"
+tier = 2
+kinematic_class = "non-Pieper 6R"
+short_class = "non-Pieper 6R"
+class_tags = ["non-Pieper", "6R"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.851, -1.04, -2.16, -3, 1.4, 5.18]
+fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
+platform_drift = true
+drift_markers = [
+    'SOLVER_NAME = "ikgeo.general_6r"',
+    "def solve(",
+]
+
+[arms.rm65_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.70
+ms_ci95 = 0.03
+max_fk = 9.4e-06
+sols_min = 8
+sols_max = 38
+
+[arms.rm65_ik.eaik]
+supported = false
+refusal = "6R-Unknown Kinematic Class"
+[arms.rml63ii_ik]
+display_name = "Realman RML63 II"
+short_name = "RML63 II"
+vendor = "realman"
+fixture = "rml63ii_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (RML63/RML63II-B, Apache-2.0)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.general_6r"
+tier = 2
+kinematic_class = "non-Pieper 6R"
+short_class = "non-Pieper 6R"
+class_tags = ["non-Pieper", "6R"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.851, -1.43, -2.88, -3, 1.95, 5.18]
+fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
+platform_drift = true
+drift_markers = [
+    'SOLVER_NAME = "ikgeo.general_6r"',
+    "def solve(",
+]
+
+[arms.rml63ii_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.64
+ms_ci95 = 0.17
+max_fk = 9.8e-06
+sols_min = 4
+sols_max = 9
+
+[arms.rml63ii_ik.eaik]
+supported = false
+refusal = "6R-Unknown Kinematic Class"
+[arms.rml63iii_ik]
+display_name = "Realman RML63 III"
+short_name = "RML63 III"
+vendor = "realman"
+fixture = "rml63iii_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (RML63/RML63III-B, Apache-2.0)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.general_6r"
+tier = 2
+kinematic_class = "non-Pieper 6R"
+short_class = "non-Pieper 6R"
+class_tags = ["non-Pieper", "6R"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.851, -1.43, -2.88, -3, 1.95, 5.18]
+fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
+platform_drift = true
+drift_markers = [
+    'SOLVER_NAME = "ikgeo.general_6r"',
+    "def solve(",
+]
+
+[arms.rml63iii_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.47
+ms_ci95 = 0.03
+max_fk = 9.4e-06
+sols_min = 4
+sols_max = 9
+
+[arms.rml63iii_ik.eaik]
+supported = false
+refusal = "6R-Unknown Kinematic Class"
+[arms.rx75_left_ik]
+display_name = "Realman RX75 (left)"
+short_name = "RX75 L"
+vendor = "realman"
+fixture = "rx75_left_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (RX75/RXL-B-V, Apache-2.0)"
+base_link = "base_link"
+ee_link = "Link7"
+dof = 7
+solver = "seven_r.spherical_shoulder_polished"
+tier = 0
+kinematic_class = "approximately-spherical-shoulder 7R"
+short_class = "approximately-spherical-shoulder 7R"
+class_tags = ["non-SRS", "spherical-shoulder", "approximate", "7R"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.827, 0.392, -2.77, -2.23, 1.89, 0.792, -0.378]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = true
+drift_markers = [
+    'SOLVER_NAME = "seven_r.spherical_shoulder_polished"',
+    "def solve(",
+]
+
+[arms.rx75_left_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.31
+ms_ci95 = 0.01
+max_fk = 9.9e-11
+sols_min = 28
+sols_max = 64
+
+[arms.rx75_left_ik.eaik]
+supported = false
+refusal = "Currently, only 1-6R robots are solvable with EAIK"
+[arms.rx75_right_ik]
+display_name = "Realman RX75 (right)"
+short_name = "RX75 R"
+vendor = "realman"
+fixture = "rx75_right_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (RX75/RXR-B-V, Apache-2.0)"
+base_link = "base_link"
+ee_link = "Link7"
+dof = 7
+solver = "seven_r.spherical_shoulder_polished"
+tier = 0
+kinematic_class = "approximately-spherical-shoulder 7R"
+short_class = "approximately-spherical-shoulder 7R"
+class_tags = ["non-SRS", "spherical-shoulder", "approximate", "7R"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.827, 0.392, -2.77, -2.23, 1.89, 0.792, 0.914]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = true
+drift_markers = [
+    'SOLVER_NAME = "seven_r.spherical_shoulder_polished"',
+    "def solve(",
+]
+
+[arms.rx75_right_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.39
+ms_ci95 = 0.09
+max_fk = 9.9e-11
+sols_min = 28
+sols_max = 72
+
+[arms.rx75_right_ik.eaik]
+supported = false
+refusal = "Currently, only 1-6R robots are solvable with EAIK"
+[arms.rx75s_left_ik]
+display_name = "Realman RX75S (left)"
+short_name = "RX75S L"
+vendor = "realman"
+fixture = "rx75s_left_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (RX75S/RXL75S-6F-4C, Apache-2.0)"
+base_link = "l_baselink"
+ee_link = "l_link7"
+dof = 7
+solver = "seven_r.spherical_shoulder_polished"
+tier = 0
+kinematic_class = "approximately-spherical-shoulder 7R"
+short_class = "approximately-spherical-shoulder 7R"
+class_tags = ["non-SRS", "spherical-shoulder", "approximate", "7R"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.837, 0.633, -2.8, -1.77, 1.86, 0.22, 0.266]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = true
+drift_markers = [
+    'SOLVER_NAME = "seven_r.spherical_shoulder_polished"',
+    "def solve(",
+]
+
+[arms.rx75s_left_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.34
+ms_ci95 = 0.01
+max_fk = 1.0e-10
+sols_min = 36
+sols_max = 76
+
+[arms.rx75s_left_ik.eaik]
+supported = false
+refusal = "Currently, only 1-6R robots are solvable with EAIK"
+[arms.rx75s_right_ik]
+display_name = "Realman RX75S (right)"
+short_name = "RX75S R"
+vendor = "realman"
+fixture = "rx75s_right_ik.urdf"
+fixture_kind = "urdf"
+fixture_source = "RealManRobot/rm_models (RX75S/RXR75S-6F-4C, Apache-2.0)"
+base_link = "r_baselink"
+ee_link = "r_link7"
+dof = 7
+solver = "seven_r.spherical_shoulder_polished"
+tier = 0
+kinematic_class = "approximately-spherical-shoulder 7R"
+short_class = "approximately-spherical-shoulder 7R"
+class_tags = ["non-SRS", "spherical-shoulder", "approximate", "7R"]
+slow_build = false  # set true if the build is minutes (cached-RR 7R)
+build_time_sec = 1
+artifact_size_kb = 20
+sample_q = [0.837, 0.633, -2.8, -1.77, 1.86, 1, 0.441]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = true
+drift_markers = [
+    'SOLVER_NAME = "seven_r.spherical_shoulder_polished"',
+    "def solve(",
+]
+
+[arms.rx75s_right_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.36
+ms_ci95 = 0.01
+max_fk = 1.0e-10
+sols_min = 36
+sols_max = 72
+
+[arms.rx75s_right_ik.eaik]
+supported = false
+refusal = "Currently, only 1-6R robots are solvable with EAIK"

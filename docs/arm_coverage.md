@@ -322,12 +322,23 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 </details>
 
 <details>
-<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (2 arms)</summary>
+<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (13 arms)</summary>
 
 | Module | Fixture provenance |
 |---|---|
 | `rm75_ik` | RealManRobot/rm_models (RM75, Apache-2.0) |
 | `gen72_ik` | RealManRobot/rm_models (GEN72, Apache-2.0) |
+| `eco62_ik` | RealManRobot/rm_models (ECO62/ECO62-B, Apache-2.0) |
+| `eco63_ik` | RealManRobot/rm_models (ECO63/ECO63-B, Apache-2.0) |
+| `eco65_ik` | RealManRobot/rm_models (ECO65/ECO65-B, Apache-2.0) |
+| `gen62_ik` | RealManRobot/rm_models (GEN62/GEN62-B-C4, Apache-2.0) |
+| `rm65_ik` | RealManRobot/rm_models (RM65/RM65-B, Apache-2.0) |
+| `rml63ii_ik` | RealManRobot/rm_models (RML63/RML63II-B, Apache-2.0) |
+| `rml63iii_ik` | RealManRobot/rm_models (RML63/RML63III-B, Apache-2.0) |
+| `rx75_left_ik` | RealManRobot/rm_models (RX75/RXL-B-V, Apache-2.0) |
+| `rx75_right_ik` | RealManRobot/rm_models (RX75/RXR-B-V, Apache-2.0) |
+| `rx75s_left_ik` | RealManRobot/rm_models (RX75S/RXL75S-6F-4C, Apache-2.0) |
+| `rx75s_right_ik` | RealManRobot/rm_models (RX75S/RXR75S-6F-4C, Apache-2.0) |
 
 </details>
 

@@ -245,12 +245,23 @@ preprocessing) and cleaner to ship in production stacks.
 </details>
 
 <details>
-<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (2 arms)</summary>
+<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (13 arms)</summary>
 
 | Arm | Solver | Build time | Artifact size |
 |---|---|:---:|:---:|
 | `rm75_ik` | `seven_r.srs_polished` | <1 s | ~14 KB |
 | `gen72_ik` | `seven_r.spherical_shoulder_polished` | <1 s | ~14 KB |
+| `eco62_ik` | `ikgeo.three_parallel` | <1 s | ~20 KB |
+| `eco63_ik` | `ikgeo.three_parallel` | <1 s | ~20 KB |
+| `eco65_ik` | `ikgeo.three_parallel` | <1 s | ~20 KB |
+| `gen62_ik` | `ikgeo.three_parallel` | <1 s | ~20 KB |
+| `rm65_ik` | `ikgeo.general_6r` | <1 s | ~20 KB |
+| `rml63ii_ik` | `ikgeo.general_6r` | <1 s | ~20 KB |
+| `rml63iii_ik` | `ikgeo.general_6r` | <1 s | ~20 KB |
+| `rx75_left_ik` | `seven_r.spherical_shoulder_polished` | <1 s | ~20 KB |
+| `rx75_right_ik` | `seven_r.spherical_shoulder_polished` | <1 s | ~20 KB |
+| `rx75s_left_ik` | `seven_r.spherical_shoulder_polished` | <1 s | ~20 KB |
+| `rx75s_right_ik` | `seven_r.spherical_shoulder_polished` | <1 s | ~20 KB |
 
 </details>
 

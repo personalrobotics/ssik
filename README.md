@@ -68,7 +68,7 @@ pip install 'ssik[demo]'
 python examples/05_viser_interactive_ik.py
 ```
 
-Opens a browser viewer: drag a 3D handle and watch every analytical IK solution render as a live arm in real time. Cycle through 19 of the <!-- AUTOGEN:arm_count -->72<!-- /AUTOGEN --> prebuilt arms, including the non-Pieper 6R and 7R arms EAIK refuses. Arms that `robot_descriptions` packages are drawn with their meshes, fetched on first use; the others are drawn as a joint-and-link skeleton.
+Opens a browser viewer: drag a 3D handle and watch every analytical IK solution render as a live arm in real time. Cycle through 19 of the <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms, including the non-Pieper 6R and 7R arms EAIK refuses. Arms that `robot_descriptions` packages are drawn with their meshes, fetched on first use; the others are drawn as a joint-and-link skeleton.
 
 #### Eight arms, every analytical branch
 
@@ -167,7 +167,7 @@ There are two artifact paths:
 
 ### Use a prebuilt arm (`ssik.prebuilt`)
 
-The wheel ships <!-- AUTOGEN:arm_count -->72<!-- /AUTOGEN --> ready-to-import artifacts, grouped by vendor below (expand a vendor to see its arms). Each imports as `ssik.prebuilt.<vendor>.<module>` (e.g. `from ssik.prebuilt.universal_robots import ur5_ik`) and the flat `from ssik.prebuilt import ur5_ik` alias still works. Each was built against a specific URDF (or extracted spec); `T_target` is the pose of `EE_LINK` expressed in `BASE_LINK`:
+The wheel ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> ready-to-import artifacts, grouped by vendor below (expand a vendor to see its arms). Each imports as `ssik.prebuilt.<vendor>.<module>` (e.g. `from ssik.prebuilt.universal_robots import ur5_ik`) and the flat `from ssik.prebuilt import ur5_ik` alias still works. Each was built against a specific URDF (or extracted spec); `T_target` is the pose of `EE_LINK` expressed in `BASE_LINK`:
 
 <!-- AUTOGEN:readme_prebuilt_table -->
 <details>
@@ -381,12 +381,23 @@ The wheel ships <!-- AUTOGEN:arm_count -->72<!-- /AUTOGEN --> ready-to-import ar
 </details>
 
 <details>
-<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (2 arms)</summary>
+<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (13 arms)</summary>
 
 | Module | Arm | Class | base_link | ee_link |
 |---|---|---|---|---|
 | `rm75_ik` | Realman RM75 | **approximate-SRS 7R** | `base_link` | `link_7` |
 | `gen72_ik` | Realman GEN72 | **approximately-spherical-shoulder 7R** | `base_link` | `Link7` |
+| `eco62_ik` | Realman ECO62 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `eco63_ik` | Realman ECO63 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `eco65_ik` | Realman ECO65 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `gen62_ik` | Realman GEN62 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `rm65_ik` | Realman RM65 | **non-Pieper 6R** | `base_link` | `link_6` |
+| `rml63ii_ik` | Realman RML63 II | **non-Pieper 6R** | `base_link` | `link_6` |
+| `rml63iii_ik` | Realman RML63 III | **non-Pieper 6R** | `base_link` | `link_6` |
+| `rx75_left_ik` | Realman RX75 (left) | **approximately-spherical-shoulder 7R** | `base_link` | `Link7` |
+| `rx75_right_ik` | Realman RX75 (right) | **approximately-spherical-shoulder 7R** | `base_link` | `Link7` |
+| `rx75s_left_ik` | Realman RX75S (left) | **approximately-spherical-shoulder 7R** | `l_baselink` | `l_link7` |
+| `rx75s_right_ik` | Realman RX75S (right) | **approximately-spherical-shoulder 7R** | `r_baselink` | `r_link7` |
 
 </details>
 
@@ -1047,12 +1058,23 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 </details>
 
 <details>
-<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (2 arms)</summary>
+<summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (13 arms)</summary>
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
 | RM75 (**approximate-SRS 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 600 ± 10 µs / FK 1e-12 / 128 sols |
 | GEN72 (**approximately-spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 300 ± 0 µs / FK 1e-10 / 50-72 sols |
+| ECO62 (three-parallel 6R) | 4 ± 1 µs / FK 7e-16 / 2 sols | 20 ± 10 µs / FK 9e-14 / 2-4 sols |
+| ECO63 (three-parallel 6R) | 5 ± 1 µs / FK 6e-16 / 2 sols | 10 ± 0 µs / FK 2e-13 / 2-4 sols |
+| ECO65 (three-parallel 6R) | 3 ± 0 µs / FK 9e-16 / 2 sols | 10 ± 0 µs / FK 3e-13 / 2-4 sols |
+| GEN62 (three-parallel 6R) | 4 ± 0 µs / FK 2e-14 / 2-4 sols | 20 ± 0 µs / FK 5e-15 / 2-4 sols |
+| RM65 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 700 ± 30 µs / FK 9e-6 / 8-38 sols |
+| RML63 II (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 640 ± 170 µs / FK 1e-5 / 4-9 sols |
+| RML63 III (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 470 ± 30 µs / FK 9e-6 / 4-9 sols |
+| RX75 L (**approximately-spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 310 ± 10 µs / FK 1e-10 / 28-64 sols |
+| RX75 R (**approximately-spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 390 ± 90 µs / FK 1e-10 / 28-72 sols |
+| RX75S L (**approximately-spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 340 ± 10 µs / FK 1e-10 / 36-76 sols |
+| RX75S R (**approximately-spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 360 ± 10 µs / FK 1e-10 / 36-72 sols |
 
 </details>
 

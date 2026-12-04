@@ -58,6 +58,12 @@ pytestmark = pytest.mark.skipif(
 ALL = ("darwin", "linux")
 
 KNOWN_FORWARD: dict[str, dict[str, tuple[str, ...]]] = {
+    "A": {
+        "rx75_left_ik": ("darwin",),
+        "rx75_right_ik": ("darwin",),
+        "rx75s_left_ik": ("darwin",),
+        "rx75s_right_ik": ("darwin",),
+    },
     "E": {
         "ur7e_ik": ALL,
     },
@@ -66,6 +72,7 @@ KNOWN_FORWARD: dict[str, dict[str, tuple[str, ...]]] = {
         "fanuc_crx3ia_ik": ALL,
         "openarm_left_ik": ALL,
         "openarm_right_ik": ALL,
+        "rx75s_left_ik": ("darwin",),
     },
     "G": {
         "kassow_kr810_ik": ALL,
@@ -82,6 +89,7 @@ KNOWN_REVERSE: dict[str, dict[str, tuple[str, ...]]] = {
         "piper_ik": ALL,
     },
     "J": {
+        "gen62_ik": ("darwin",),
         "ur18_ik": ("darwin",),
     },
 }
