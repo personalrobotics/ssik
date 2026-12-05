@@ -614,7 +614,7 @@ The `allow_refinement=True` opt-in runs LM polish per algebraic candidate at a f
 
 ### Joints that can turn more than once
 
-A joint whose limits span more than a full turn — the UR family's `[−2π, 2π]`, and 46 of the 72 prebuilt arms have at least one — reaches the same pose at several different joint coordinates. With limits `[−2π, 2π]`, −10° and +350° are the same place and different configurations: different distance from where the robot is now, different room to keep turning, different chance of hitting the limit mid-trajectory.
+A joint whose limits span more than a full turn — the UR family's `[−2π, 2π]`, and 53 of the 83 prebuilt arms have at least one — reaches the same pose at several different joint coordinates. With limits `[−2π, 2π]`, −10° and +350° are the same place and different configurations: different distance from where the robot is now, different room to keep turning, different chance of hitting the limit mid-trajectory.
 
 Since v6.0, `solve()` returns all of them:
 
@@ -766,7 +766,7 @@ By default `solve()` already runs `wrap_to_limits` + `respect_limits` (and, when
 
 ### Native (C++) backend — the default
 
-Every one of the 72 prebuilt arms runs a bundled C++ implementation of the full `solve()` contract **by default** — typically **2–100× faster** than the pure-Python path (median ~16×; see [`docs/native_benchmark.md`](docs/native_benchmark.md) for the full per-arm table). Nothing to opt into:
+Every one of the <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms runs a bundled C++ implementation of the full `solve()` contract **by default** — typically **2–100× faster** than the pure-Python path (median ~19×; see [`docs/native_benchmark.md`](docs/native_benchmark.md) for the full per-arm table). Nothing to opt into:
 
 ```python
 sols = ur5_ik.solve(T_target)                                # native by default
