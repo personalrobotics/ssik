@@ -477,7 +477,7 @@ def expand_windings(
     Takes the Cartesian product across :func:`winding_joints`, since each
     combination is a distinct point of the bounded joint-coordinate domain. FK
     is identical for every representative; only the coordinates differ. Arms
-    with no wide-limit joint are returned unchanged (26 of the 72 shipped arms),
+    with no wide-limit joint are returned unchanged (30 of the 83 shipped arms),
     so they pay nothing.
 
     Output order is branch-major, and within a branch the ascending-value
