@@ -17,10 +17,10 @@ The tool point is held fixed in the last joint's frame.
 Fallback: the polish is a local Newton step, so near the true arm's wrist
 singularity it can stall, or two idealized candidates can converge onto one
 root. That neighbourhood grows with the miss: its |sin q5|-width scales like
-the square root of the miss over the reach (#729 comment). When any candidate
-is inside :func:`wrist_guard`, any polish stalls, or two polished candidates
-merge, the pose is solved by ``general_6r`` on the true chain instead -- the
-solver these arms used before.
+the square root of the miss over the reach (#729 comment). When the closed form
+returns less than the full set of 8 (:func:`complete_branches`), any candidate
+is inside the wrist guard, any polish stalls, or two polished candidates merge, the pose is solved by ``general_6r``
+on the true chain instead -- the solver these arms used before.
 
 Not covered: near-three-parallel arms (i2rt YAM, joints 1-3 parallel to
 ~3e-6 rad). ``three_parallel`` drops roots on YAM's exactly-parallel
@@ -187,7 +187,33 @@ def _seeds(
         if wrist_sine(ideal.kb, q) < ideal.guard:
             return None
         seeds.append(q)
-    return seeds
+    return seeds if complete_branches(seeds) else None
+
+
+def complete_branches(seeds: list[NDArray[np.float64]]) -> bool:
+    """Whether ``seeds`` is the full generic set: 4 arm branches, each with both wrists.
+
+    A spherical-wrist arm has at most 8 solutions: two shoulders times two
+    elbows (q1, q2, q3), each with two wrist flips. A closed form near a
+    singularity can drop branches outright -- the native core loses a q5 ~ pi
+    wrist, or a whole shoulder at a pose where the elbow and wrist are both
+    singular (Doosan M1013, #729) -- and neither the wrist guard nor the polish
+    can see a candidate it was not given. Only the full set is certain to have
+    lost nothing, so anything less falls back: a reach-limited pose with four
+    genuine solutions (about a fifth of Realman RML63's workspace) is solved by
+    general_6r, as before.
+    """
+    if len(seeds) != 8:
+        return False
+    branches: list[tuple[NDArray[np.float64], int]] = []
+    for q in seeds:
+        for k, (arm, n) in enumerate(branches):
+            if _same(q[:3], arm):
+                branches[k] = (arm, n + 1)
+                break
+        else:
+            branches.append((q[:3], 1))
+    return len(branches) == 4 and all(n == 2 for _arm, n in branches)
 
 
 def _same(a: NDArray[np.float64], b: NDArray[np.float64]) -> bool:

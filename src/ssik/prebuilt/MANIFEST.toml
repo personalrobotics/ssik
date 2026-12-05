@@ -618,21 +618,21 @@ upstream_description = "piper_description"
 base_link = "base_link"
 ee_link = "link6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R (joints 4 & 6 tilted axis)"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R (joints 4 & 6 tilted axis)"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false
 build_time_sec = 25
-artifact_size_kb = 88
+artifact_size_kb = 101
 sample_q = [0.3, 0.7, -0.5, 0.2, 0.4, -0.1]
 fk_ceiling_fuzz = 1e-4
 platform_drift = true
 drift_markers = [
     "_solve_algebraic",
     "_build_pq_matrices",
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
 ]
 
 [arms.piper_ik.bench]
@@ -2393,19 +2393,19 @@ fixture_source = "DoosanRobotics/doosan-robot2 (dsr_description2, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 85
+artifact_size_kb = 93
 sample_q = [1.72, -2.89, -2.56, -6.08, 3.94, 5.19]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
@@ -2429,19 +2429,19 @@ fixture_source = "DoosanRobotics/doosan-robot2 (dsr_description2, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 87
+artifact_size_kb = 95
 sample_q = [1.72, -2.89, -2.4, -6.08, 3.94, 5.19]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
@@ -2828,19 +2828,19 @@ fixture_source = "RealManRobot/rm_models (RM65/RM65-B, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 20
+artifact_size_kb = 84
 sample_q = [0.851, -1.04, -2.16, -3, 1.4, 5.18]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
@@ -2864,19 +2864,19 @@ fixture_source = "RealManRobot/rm_models (RML63/RML63II-B, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 20
+artifact_size_kb = 103
 sample_q = [0.851, -1.43, -2.88, -3, 1.95, 5.18]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
@@ -2900,19 +2900,19 @@ fixture_source = "RealManRobot/rm_models (RML63/RML63III-B, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 20
+artifact_size_kb = 97
 sample_q = [0.851, -1.43, -2.88, -3, 1.95, 5.18]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 

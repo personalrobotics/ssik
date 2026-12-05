@@ -96,6 +96,8 @@ def _render_solve(solver: str, kb: KinBody, arm: str = "") -> tuple[str, list[st
         return _render_spherical_shoulder_solve(kb, polished=True)
     if solver == "ikgeo.general_6r":
         return _render_general_6r_solve(kb)
+    if solver == "ikgeo.spherical_two_parallel_polished":
+        return _render_spherical_two_parallel_polished_solve(kb)
     if solver == "jointlock.seven_r":
         return _render_jointlock_solve(arm, kb)
     fn = {
@@ -352,6 +354,46 @@ def _render_general_6r_solve(kb: KinBody) -> tuple[str, list[str]] | None:
         "}",
     ]
     return ('#include "ssik_cpp/solvers/general_6r.hpp"', body)
+
+
+def _render_spherical_two_parallel_polished_solve(kb: KinBody) -> tuple[str, list[str]] | None:
+    """Self-contained approximately-spherical-wrist solve() (#729): general_6r
+    with the closed-form-plus-polish fast path in front. Shares the idealized
+    chain and the wrist guard with the native backend (ssik._native)."""
+    from ssik.solvers.ikgeo.spherical_two_parallel_polished import idealize
+
+    rr = _render_general_6r_solve(kb)
+    ideal = idealize(kb)
+    if rr is None or ideal is None:
+        return None
+    jd = _joint_data(ideal.kb, "ikgeo.spherical_two_parallel")
+    body = [
+        *rr[1][: rr[1].index("// Self-contained IK solve -- header-only C++, no Python runtime.")],
+        "// The idealized chain the closed form seeds from: the wrist joint origins",
+        "// at their axes' least-squares common point (#729).",
+        "inline JointConsts<DOF> ideal_consts() {",
+        "  JointConsts<DOF> c;",
+        *_render_joint_consts(jd),
+        "  return c;",
+        "}",
+        "",
+        "// |sin| of the wrist angle below which a pose falls back to general_6r.",
+        f"constexpr double kWristGuard = {_f(ideal.guard)};",
+        "",
+        "// Self-contained IK solve -- header-only C++, no Python runtime.",
+        "inline std::vector<Solution<DOF>> solve(",
+        "    const Pose& T, const ArtifactParams<DOF>& p = {}) {",
+        "  const auto fast = [](const Pose& tp) {",
+        "    return spherical_two_parallel_polished_fast_solve(consts(), ideal_consts(), kWristGuard, tp);",
+        "  };",
+        "  return general_6r_artifact_solve(consts(), rr_consts(), rr_coeffs, limits(), T, p, fast);",
+        "}",
+    ]
+    include = (
+        '#include "ssik_cpp/solvers/general_6r.hpp"\n'
+        '#include "ssik_cpp/solvers/spherical_two_parallel_polished.hpp"'
+    )
+    return (include, body)
 
 
 def _jointlock_rr_complete(arm: str, kb: KinBody, n_probe: int = 150) -> bool:
@@ -1172,7 +1214,7 @@ def _emit_cost(arm: str) -> float:
     solver = load_manifest()[arm].solver
     if solver == "jointlock.seven_r" and arm not in _HP_JOINTLOCK_ARMS:
         return 60.0
-    return 8.0 if solver == "ikgeo.general_6r" else 1.0
+    return 8.0 if solver in ("ikgeo.general_6r", "ikgeo.spherical_two_parallel_polished") else 1.0
 
 
 def parse_shard(spec: str) -> tuple[int, int]:
