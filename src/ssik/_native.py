@@ -46,6 +46,7 @@ _NATIVE_SOLVERS = frozenset(
         "seven_r.spherical_shoulder_polished",
         "ikgeo.general_6r",
         "jointlock.seven_r",
+        "ikgeo.spherical_two_parallel_polished",
     }
 )
 
@@ -296,6 +297,9 @@ def _solver_arrays(kb: Any, family: str, geometry: Any = None) -> dict[str, NDAr
         return _jointlock_arrays(geometry)
     if family == "ikgeo.general_6r":
         return {**_joint_arrays(kb, family), **_rr_arrays(geometry)}
+    if family == "ikgeo.spherical_two_parallel_polished":
+        polished = _polished_6r_arrays(kb)
+        return None if polished is None else {**_joint_arrays(kb, family), **_rr_arrays(geometry), **polished}
     if family in ("seven_r.srs", "seven_r.srs_polished"):
         geom = (
             srs_polished_native_geometry(kb)
@@ -309,6 +313,24 @@ def _solver_arrays(kb: Any, family: str, geometry: Any = None) -> dict[str, NDAr
         )
         return None if sh is None else {**_joint_arrays(kb, family), "coef": _f64(sh["coef"])}
     return _joint_arrays(kb, family)
+
+
+def _polished_6r_arrays(kb: Any) -> dict[str, NDArray[Any]] | None:
+    """The ``ikgeo.spherical_two_parallel_polished`` arrays beyond general_6r's
+    (#729): the idealized chain the closed form seeds from, and the wrist guard.
+    None when ``kb`` is not approximately spherical-wrist."""
+    from ssik.solvers.ikgeo.spherical_two_parallel_polished import idealize
+
+    ideal = idealize(kb)
+    if ideal is None:
+        return None
+    d = _joint_arrays(ideal.kb, "ikgeo.spherical_two_parallel")
+    return {
+        "ideal_axis": d["axis"],
+        "ideal_t_left": d["t_left"],
+        "ideal_t_right": d["t_right"],
+        "wrist_guard": _f64(ideal.guard),
+    }
 
 
 # Per-KinBody prepared solvers: {family: (geometry, Solver or None)}. An entry
@@ -400,7 +422,16 @@ def _try_native(
     return _solve(solver, t_target, **options)
 
 
-_NATIVE_6R = frozenset({"ikgeo.three_parallel", "ikgeo.spherical_two_parallel", "ikgeo.general_6r"})
+_NATIVE_6R = frozenset(
+    {
+        "ikgeo.three_parallel",
+        "ikgeo.spherical_two_parallel",
+        "ikgeo.general_6r",
+        "ikgeo.spherical_two_parallel_polished",
+    }
+)
+# The 6R families whose native solver needs the baked RR tensor.
+_NATIVE_RR = frozenset({"ikgeo.general_6r", "ikgeo.spherical_two_parallel_polished"})
 
 
 def try_native_solve(
@@ -438,13 +469,13 @@ def try_native_solve(
     _validate_seed_metric(seed_metric, q_seed)
     if len(kb.joints) != 6:
         return None
-    if solver_name == "ikgeo.general_6r" and rr_geometry is None:
+    if solver_name in _NATIVE_RR and rr_geometry is None:
         return None
     return _try_native(
         solver_name,
         kb,
         t_target,
-        rr_geometry if solver_name == "ikgeo.general_6r" else None,
+        rr_geometry if solver_name in _NATIVE_RR else None,
         respect_limits=respect_limits,
         q_seed=q_seed,
         seed_metric=seed_metric,

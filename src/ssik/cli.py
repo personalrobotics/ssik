@@ -620,7 +620,12 @@ def _run_add_arm(args: argparse.Namespace) -> int:
 # (heavy sympy/RR preprocessing). Their artifacts get platform_drift = true so
 # the snapshot test uses structural markers off-macOS instead of byte equality.
 _DRIFT_PRONE_SOLVERS = frozenset(
-    {"ikgeo.general_6r", "seven_r.srs_polished", "seven_r.spherical_shoulder_polished"}
+    {
+        "ikgeo.general_6r",
+        "ikgeo.spherical_two_parallel_polished",
+        "seven_r.srs_polished",
+        "seven_r.spherical_shoulder_polished",
+    }
 )
 
 
@@ -629,7 +634,11 @@ _DRIFT_PRONE_SOLVERS = frozenset(
 # RR-resultant general_6r path has a documented ~1e-5 structural conditioning
 # floor (JACO 2 / PiPER class), so its scaffold needs a looser ceiling or the
 # generated coverage gate fails on a correct arm (Doosan M-series, #292).
-_SCAFFOLD_FK_CEILING: dict[str, float] = {"ikgeo.general_6r": 1e-4}
+_SCAFFOLD_FK_CEILING: dict[str, float] = {
+    "ikgeo.general_6r": 1e-4,
+    # Falls back to general_6r near the wrist singularity (#729).
+    "ikgeo.spherical_two_parallel_polished": 1e-4,
+}
 
 
 def _scaffold_fk_ceiling(solver_name: str) -> float:
@@ -828,6 +837,11 @@ _SOLVER_CLASS_META: dict[str, tuple[str, str, list[str]]] = {
         "Pieper 6R (spherical wrist, general shoulder)",
         "Pieper 6R, spherical wrist",
         ["spherical-wrist", "6R", "Pieper"],
+    ),
+    "ikgeo.spherical_two_parallel_polished": (
+        "approximately-spherical-wrist 6R",
+        "approximately-spherical-wrist 6R",
+        ["spherical-wrist", "approximate", "6R", "Pieper"],
     ),
     "ikgeo.general_6r": ("non-Pieper 6R", "non-Pieper 6R", ["non-Pieper", "6R"]),
     "jointlock.seven_r": ("non-SRS 7R", "non-SRS 7R", ["non-SRS", "7R"]),

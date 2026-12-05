@@ -36,6 +36,7 @@ from ssik import _formats as formats
 from ssik._kinbody import build_kinbody
 from ssik.core.codegen import emit_artifact
 from ssik.core.dispatcher import dispatch
+from ssik.core.solver_registry import SOLVERS
 from ssik.prebuilt._manifest import Arm, load_manifest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -147,7 +148,7 @@ def _emit_arm(arm: Arm) -> None:
     # RR arms ship a sidecar baked-tensor .npz next to the artifact so the shipped
     # native ext covers them (the ~30s sympy derivation runs here, at build time,
     # never per-solve). The emitted _rr_native_geometry() loads it lazily (#555).
-    if plan.solver_name == "ikgeo.general_6r":
+    if SOLVERS[plan.solver_name].rr_tensor:
         from ssik._native import bake_rr_tensor_npz
 
         npz = vendor_dir / f"{arm.module_basename.removesuffix('_ik')}_rr.npz"
