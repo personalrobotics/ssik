@@ -384,9 +384,11 @@ def _render_spherical_two_parallel_polished_solve(kb: KinBody) -> tuple[str, lis
         "inline std::vector<Solution<DOF>> solve(",
         "    const Pose& T, const ArtifactParams<DOF>& p = {}) {",
         "  const auto fast = [](const Pose& tp) {",
-        "    return spherical_two_parallel_polished_fast_solve(consts(), ideal_consts(), kWristGuard, tp);",
+        "    return spherical_two_parallel_polished_fast_solve(",
+        "        consts(), ideal_consts(), kWristGuard, tp);",
         "  };",
-        "  return general_6r_artifact_solve(consts(), rr_consts(), rr_coeffs, limits(), T, p, fast);",
+        "  return general_6r_artifact_solve(",
+        "      consts(), rr_consts(), rr_coeffs, limits(), T, p, fast);",
         "}",
     ]
     include = (

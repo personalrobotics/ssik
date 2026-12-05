@@ -851,9 +851,11 @@ constexpr double kWristGuard = 0.034409776945703956;
 inline std::vector<Solution<DOF>> solve(
     const Pose& T, const ArtifactParams<DOF>& p = {}) {
   const auto fast = [](const Pose& tp) {
-    return spherical_two_parallel_polished_fast_solve(consts(), ideal_consts(), kWristGuard, tp);
+    return spherical_two_parallel_polished_fast_solve(
+        consts(), ideal_consts(), kWristGuard, tp);
   };
-  return general_6r_artifact_solve(consts(), rr_consts(), rr_coeffs, limits(), T, p, fast);
+  return general_6r_artifact_solve(
+      consts(), rr_consts(), rr_coeffs, limits(), T, p, fast);
 }
 
 // Parallel batch solve: result[i] == solve(Ts[i], p), fanned across poses.

@@ -360,8 +360,14 @@ _POLISHED_6R = "ikgeo.spherical_two_parallel_polished"
 
 # The general_6r orchestrator lines the #729 fast path hooks onto: the algebraic
 # call it skips, and the limit pass its solutions join.
-_RR_ALGEBRAIC = "    T = np.asarray(T_target, dtype=np.float64)\n    candidates = _solve_algebraic(T)\n"
-_RR_IN_LIMITS = "    _in_limits = _ps_finalize(\n        solutions, _KB, respect_limits=respect_limits, T_target=T\n    )\n"
+_RR_ALGEBRAIC = (
+    "    T = np.asarray(T_target, dtype=np.float64)\n    candidates = _solve_algebraic(T)\n"
+)
+_RR_IN_LIMITS = (
+    "    _in_limits = _ps_finalize(\n"
+    "        solutions, _KB, respect_limits=respect_limits, T_target=T\n"
+    "    )\n"
+)
 
 
 def _inject_polished_fast_path(source: str) -> str:
@@ -385,8 +391,7 @@ def _inject_polished_fast_path(source: str) -> str:
     )
     return source.replace(
         _RR_IN_LIMITS,
-        "    if _fast is not None:\n"
-        "        solutions = _fast\n" + _RR_IN_LIMITS,
+        "    if _fast is not None:\n        solutions = _fast\n" + _RR_IN_LIMITS,
     )
 
 

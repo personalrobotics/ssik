@@ -19,8 +19,9 @@ singularity it can stall, or two idealized candidates can converge onto one
 root. That neighbourhood grows with the miss: its |sin q5|-width scales like
 the square root of the miss over the reach (#729 comment). When the closed form
 returns less than the full set of 8 (:func:`complete_branches`), any candidate
-is inside the wrist guard, any polish stalls, or two polished candidates merge, the pose is solved by ``general_6r``
-on the true chain instead -- the solver these arms used before.
+is inside the wrist guard, any polish stalls, or two polished candidates merge,
+the pose is solved by ``general_6r`` on the true chain instead -- the solver
+these arms used before.
 
 Not covered: near-three-parallel arms (i2rt YAM, joints 1-3 parallel to
 ~3e-6 rad). ``three_parallel`` drops roots on YAM's exactly-parallel
@@ -92,7 +93,7 @@ def _wrist_point(
         proj = np.eye(3) - np.outer(axes[i], axes[i])
         mat += proj
         vec += proj @ origins[i]
-    point = np.linalg.solve(mat, vec)
+    point: NDArray[np.float64] = np.asarray(np.linalg.solve(mat, vec), dtype=np.float64)
     miss = max(float(np.linalg.norm(np.cross(point - origins[i], axes[i]))) for i in (3, 4, 5))
     return point, miss
 
@@ -227,15 +228,22 @@ def _polish(
     """Polish every seed on ``kb``; ``None`` if any stalls or two merge."""
 
     def fk(q: NDArray[np.float64]) -> NDArray[np.float64]:
-        return poe_forward_kinematics(kb, q)
+        pose: NDArray[np.float64] = poe_forward_kinematics(kb, q)
+        return pose
 
     def jac(q: NDArray[np.float64]) -> NDArray[np.float64]:
-        return kinbody_jacobian(kb, q)
+        j: NDArray[np.float64] = kinbody_jacobian(kb, q)
+        return j
 
     out: list[Solution] = []
     for seed in seeds:
         res = lm_refine(
-            seed, fk, t_target, fk_atol=_POLISH_FK_ATOL, max_iters=_POLISH_MAX_ITERS, jacobian_fn=jac
+            seed,
+            fk,
+            t_target,
+            fk_atol=_POLISH_FK_ATOL,
+            max_iters=_POLISH_MAX_ITERS,
+            jacobian_fn=jac,
         )
         if res is None:
             return None
@@ -246,7 +254,9 @@ def _polish(
     return out
 
 
-def fast_solve(kb: KinBody, T_target: NDArray[np.float64], policy: TolerancePolicy) -> list[Solution] | None:
+def fast_solve(
+    kb: KinBody, T_target: NDArray[np.float64], policy: TolerancePolicy
+) -> list[Solution] | None:
     """The polished closed-form set, or ``None`` when the pose must fall back."""
     ideal = _cached_idealize(kb)
     if ideal is None:

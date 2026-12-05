@@ -299,7 +299,11 @@ def _solver_arrays(kb: Any, family: str, geometry: Any = None) -> dict[str, NDAr
         return {**_joint_arrays(kb, family), **_rr_arrays(geometry)}
     if family == "ikgeo.spherical_two_parallel_polished":
         polished = _polished_6r_arrays(kb)
-        return None if polished is None else {**_joint_arrays(kb, family), **_rr_arrays(geometry), **polished}
+        return (
+            None
+            if polished is None
+            else {**_joint_arrays(kb, family), **_rr_arrays(geometry), **polished}
+        )
     if family in ("seven_r.srs", "seven_r.srs_polished"):
         geom = (
             srs_polished_native_geometry(kb)
