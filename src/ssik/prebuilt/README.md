@@ -121,7 +121,7 @@ preprocessing) and cleaner to ship in production stacks.
 
 | Arm | Solver | Build time | Artifact size |
 |---|---|:---:|:---:|
-| `piper_ik` | `ikgeo.general_6r` | ~25 s | ~88 KB |
+| `piper_ik` | `ikgeo.spherical_two_parallel_polished` | ~25 s | ~101 KB |
 
 </details>
 
@@ -255,9 +255,9 @@ preprocessing) and cleaner to ship in production stacks.
 | `eco63_ik` | `ikgeo.three_parallel` | <1 s | ~20 KB |
 | `eco65_ik` | `ikgeo.three_parallel` | <1 s | ~20 KB |
 | `gen62_ik` | `ikgeo.three_parallel` | <1 s | ~20 KB |
-| `rm65_ik` | `ikgeo.general_6r` | <1 s | ~20 KB |
-| `rml63ii_ik` | `ikgeo.general_6r` | <1 s | ~20 KB |
-| `rml63iii_ik` | `ikgeo.general_6r` | <1 s | ~20 KB |
+| `rm65_ik` | `ikgeo.spherical_two_parallel_polished` | <1 s | ~84 KB |
+| `rml63ii_ik` | `ikgeo.spherical_two_parallel_polished` | <1 s | ~103 KB |
+| `rml63iii_ik` | `ikgeo.spherical_two_parallel_polished` | <1 s | ~97 KB |
 | `rx75_left_ik` | `seven_r.spherical_shoulder_polished` | <1 s | ~20 KB |
 | `rx75_right_ik` | `seven_r.spherical_shoulder_polished` | <1 s | ~20 KB |
 | `rx75s_left_ik` | `seven_r.spherical_shoulder_polished` | <1 s | ~20 KB |
@@ -307,8 +307,8 @@ preprocessing) and cleaner to ship in production stacks.
 
 | Arm | Solver | Build time | Artifact size |
 |---|---|:---:|:---:|
-| `m1013_ik` | `ikgeo.general_6r` | <1 s | ~85 KB |
-| `m0609_ik` | `ikgeo.general_6r` | <1 s | ~87 KB |
+| `m1013_ik` | `ikgeo.spherical_two_parallel_polished` | <1 s | ~93 KB |
+| `m0609_ik` | `ikgeo.spherical_two_parallel_polished` | <1 s | ~95 KB |
 
 </details>
 

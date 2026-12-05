@@ -28,8 +28,20 @@ The arms ssik exists for: deliberate non-orthogonal twists that violate Pieper's
 |-----|--------|:-----:|:-----:|
 | **Kinova JACO 2 (j2n6s200, 55° DH)** | `ikgeo.general_6r` (RR + AE-3) | 976 ± 39 µs / 2-12 sols | ✅ `ssik.prebuilt.jaco2_ik` |
 | **UFactory xArm6** (joint-6 y-offset breaks spherical wrist) | `ikgeo.general_6r` (RR + AE-3) | 1.06 ± 0.02 ms / 8-12 sols | ✅ `ssik.prebuilt.xarm6_ik` |
-| **AgileX PiPER** (joints 4 & 6 share a tilted axis) | `ikgeo.general_6r` (RR + AE-3) | 1.17 ± 0.03 ms / 1-8 sols | ✅ `ssik.prebuilt.piper_ik` |
 | Custom non-Pieper 6R | `ikgeo.general_6r` | expected ~1-5 ms | use `ssik build` to compile a per-arm artifact |
+
+## 6R approximately-spherical wrist (`ikgeo.spherical_two_parallel_polished`)
+
+Pieper arms up to rounding: a URDF that writes π/2 as `1.5708` leaves the wrist axes missing a common point by ~5e-7 m, and the exact predicates (1e-8) reject them. ssik solves the arm with its wrist idealized (origins moved to the axes' common point) in closed form, then Newton-polishes each solution on the arm's own URDF to ~1e-12. Near the wrist singularity, or when the closed form returns fewer than its 8 solutions, the pose is solved by `ikgeo.general_6r` instead ([#729](https://github.com/personalrobotics/ssik/issues/729)). Times are `native=True`, macOS arm64, over the bench poses (which include near-singular ones that fall back).
+
+| Arm | Wrist miss | Speed | Status |
+|-----|:-----:|:-----:|:-----:|
+| **Realman RM65** | 2.6e-7 m | 0.05 ms / 8-38 sols | ✅ `ssik.prebuilt.rm65_ik` |
+| **Realman RML63 II / III** | 6.0e-7 m | 0.16 ms / 4-9 sols | ✅ `ssik.prebuilt.rml63ii_ik`, `rml63iii_ik` |
+| **Doosan M1013 / M0609** | 1.2e-5 m | 0.07 / 0.10 ms / 2-9 sols | ✅ `ssik.prebuilt.m1013_ik`, `m0609_ik` |
+| **AgileX PiPER** (joints 4 & 6 share a tilted axis) | 5.9e-5 m | 0.24 ms / 2-13 sols | ✅ `ssik.prebuilt.piper_ik` |
+
+The solution counts include the near-singular bench poses, where `general_6r` can return near-duplicates along the wrist continuum (#729); on the fast path every arm returns its isolated solutions.
 
 ## 7R redundant: pure SRS (`seven_r.srs`)
 

@@ -636,11 +636,11 @@ drift_markers = [
 ]
 
 [arms.piper_ik.bench]
-ms_mean = 0.41
-ms_ci95 = 0.01
-max_fk = 5.0e-06
-sols_min = 1
-sols_max = 10
+ms_mean = 0.24
+ms_ci95 = 0.04
+max_fk = 9.1e-06
+sols_min = 2
+sols_max = 13
 
 
 [arms.piper_ik.eaik]
@@ -2410,9 +2410,9 @@ drift_markers = [
 ]
 
 [arms.m1013_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.41
-ms_ci95 = 0.01
-max_fk = 7.6e-06
+ms_mean = 0.07
+ms_ci95 = 0.02
+max_fk = 1.8e-06
 sols_min = 2
 sols_max = 9
 
@@ -2446,11 +2446,11 @@ drift_markers = [
 ]
 
 [arms.m0609_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.50
-ms_ci95 = 0.09
-max_fk = 9.5e-06
-sols_min = 2
-sols_max = 9
+ms_mean = 0.10
+ms_ci95 = 0.03
+max_fk = 7.1e-06
+sols_min = 4
+sols_max = 8
 
 [arms.m0609_ik.eaik]
 supported = false
@@ -2845,7 +2845,7 @@ drift_markers = [
 ]
 
 [arms.rm65_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.70
+ms_mean = 0.05
 ms_ci95 = 0.03
 max_fk = 9.4e-06
 sols_min = 8
@@ -2881,9 +2881,9 @@ drift_markers = [
 ]
 
 [arms.rml63ii_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.64
-ms_ci95 = 0.17
-max_fk = 9.8e-06
+ms_mean = 0.16
+ms_ci95 = 0.02
+max_fk = 8.8e-06
 sols_min = 4
 sols_max = 9
 
@@ -2917,8 +2917,8 @@ drift_markers = [
 ]
 
 [arms.rml63iii_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.47
-ms_ci95 = 0.03
+ms_mean = 0.16
+ms_ci95 = 0.02
 max_fk = 9.4e-06
 sols_min = 4
 sols_max = 9

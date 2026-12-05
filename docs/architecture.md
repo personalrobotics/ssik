@@ -2,11 +2,12 @@
 
 ## Solver tier catalog
 
-ssik dispatches to one of 11 analytical solvers based on the arm's kinematic topology. The dispatcher (`ssik.core.dispatcher.dispatch`) classifies the chain via topology predicates (`three_consecutive_parallel`, `three_consecutive_intersecting`, `is_srs_7r`, etc.) and picks the highest-tier solver that matches.
+ssik dispatches to one of 14 analytical solvers based on the arm's kinematic topology. The dispatcher (`ssik.core.dispatcher.dispatch`) classifies the chain via topology predicates (`three_consecutive_parallel`, `three_consecutive_intersecting`, `is_srs_7r`, etc.) and picks the highest-tier solver that matches.
 
 | Tier | Solver modules | Typical IK time | Algorithm |
 |---|---|---|---|
 | 0 — closed-form 6R | `three_parallel`, `spherical_two_parallel`, `spherical_two_intersecting`, `spherical` | ~1 ms | SP1–SP6 composition; one branch per Pieper specialisation |
+| 0 — approximate spherical wrist + polish | `spherical_two_parallel_polished` | ~0.04-0.08 ms native | For a 6R arm whose wrist axes miss a common point by at most 1e-4 m (a URDF that writes pi/2 as `1.5708`): `spherical_two_parallel` on the idealized wrist, Newton-polished on the original chain; `general_6r` within a miss-scaled distance of the wrist singularity, or whenever the closed form returns fewer than 8 candidates ([#729](https://github.com/personalrobotics/ssik/issues/729)) |
 | 0 — closed-form 7R (SRS) | `seven_r.srs` | ~5 ms full sweep | Singh-Kreutz 1989 parameterised by elbow swivel angle; 8 branches × 16 swivel samples = 128 IKs (vectorised inner loop, [#217](https://github.com/personalrobotics/ssik/issues/217)). Per-candidate FK verify deferred to post-dedup (#246). |
 | 0 — approximate SRS + LM polish | `seven_r.srs_polished` | ~13 ms full sweep | Relaxed Singh-Kreutz (small-drift arms) + batched LM polish (batched FK+Jacobian over the candidate set) to machine precision against the original URDF FK |
 | 1 — univariate search | `two_parallel`, `two_intersecting` | ~100 ms – 2 s | tan-half-angle reduction + 200-sample search + Newton polish |
