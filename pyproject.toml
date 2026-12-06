@@ -110,7 +110,10 @@ dev = [
     "robot-descriptions>=2.0.0",
     "yourdfpy>=0.0.60",
     "xacrodoc>=2.0.1",
-    "mujoco>=3.0", # exercised by the MJCF-adapter tests (also the [mjcf] extra)
+    # Exercised by the MJCF-adapter tests (also the [mjcf] extra). MuJoCo 4 needs Python
+    # 3.11, so Python 3.10 tests on MuJoCo 3.
+    "mujoco>=4.0.1; python_version >= '3.11'",
+    "mujoco>=3.0,<4; python_version < '3.11'",
     "viser>=1.0", # runs examples/05's headless smoke in tests/test_teleop.py (also the [demo] extra)
     # Test-only: builds the native-C++ solver into a Python extension so the
     # existing Python test suite validates the C++ backend directly (#499). Never
