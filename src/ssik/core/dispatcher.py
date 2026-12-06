@@ -318,6 +318,35 @@ def dispatch(kb: KinBody, policy: TolerancePolicy = DEFAULT_TOLERANCE_POLICY) ->
         _LOG.info("dispatch: chose %s (tier 0)", plan.solver_name)
         return plan
 
+    # Tier 0 -- approximately-spherical wrist (#729). A URDF that rounds pi/2
+    # to 1.5708 leaves the wrist axes missing a common point by ~5e-7 m; the
+    # exact predicates above reject it. Solve the idealized chain closed-form
+    # and polish on the true one (general_6r near the wrist singularity).
+    if j12_parallel:
+        from ssik.solvers.ikgeo.spherical_two_parallel_polished import (
+            MAX_DRIFT_M,
+            idealize,
+        )
+
+        ideal = idealize(kb)
+        if ideal is not None and dispatch(ideal.kb, policy).solver_name == (
+            "ikgeo.spherical_two_parallel"
+        ):
+            plan = _make_plan(
+                "ikgeo.spherical_two_parallel_polished",
+                reason=(
+                    "Wrist axes (3, 4, 5) meet within "
+                    f"{ideal.miss:.1e} m (exact gate {policy.axis_intersect:g} m, "
+                    f"accepted up to {MAX_DRIFT_M:g} m) AND axes[1] parallel to "
+                    "axes[2].\n"
+                    "Closed-form spherical_two_parallel on the idealized wrist, "
+                    "Newton-polished on the true chain; general_6r within "
+                    f"|sin q5| < {ideal.guard:.1e} of the wrist singularity."
+                ),
+            )
+            _LOG.info("dispatch: chose %s (tier 0, approx-spherical-wrist)", plan.solver_name)
+            return plan
+
     # Tier 2 -- production Raghavan-Roth path. The EAIK gap.
     #
     # Skips tier-1 univariate-search solvers: those run a 200-sample 1D grid

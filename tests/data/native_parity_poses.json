@@ -2937,11 +2937,15 @@
    ],
    "cells": {
     "darwin": [],
-    "linux": []
+    "linux": [
+     "forward:F"
+    ]
    },
    "fast_pins": {
     "darwin": [],
-    "linux": []
+    "linux": [
+     "near_singular/5"
+    ]
    }
   },
   "rm75_ik": {

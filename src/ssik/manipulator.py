@@ -94,7 +94,12 @@ def _coerce_limits(limits: ArrayLike | None, n: int) -> list[tuple[float, float]
 # Runtime-built jointlock.seven_r has no native data (ssik.cpp.solver_data) and
 # always runs Python, as do the families without a native core.
 _RUNTIME_NATIVE_6R = frozenset(
-    {"ikgeo.three_parallel", "ikgeo.spherical_two_parallel", "ikgeo.general_6r"}
+    {
+        "ikgeo.three_parallel",
+        "ikgeo.spherical_two_parallel",
+        "ikgeo.general_6r",
+        "ikgeo.spherical_two_parallel_polished",
+    }
 )
 _RUNTIME_NATIVE_7R = frozenset(
     {
@@ -132,7 +137,7 @@ def _runtime_native_solve(
     if family not in _RUNTIME_NATIVE_6R:
         return None
     rr = None
-    if family == "ikgeo.general_6r":
+    if SOLVERS[family].rr_tensor:
         rr = _runtime_rr_geometry.get(kb)
         if rr is None:
             rr = _runtime_rr_geometry.put(kb, _native.rr_native_geometry(kb))
@@ -574,7 +579,7 @@ class Manipulator:
         Calling it again is cheap and changes nothing. It never changes what
         :meth:`solve` returns, only when the preparation cost is paid.
         """
-        if self._prebuilt is not None or self._plan.solver_name != "ikgeo.general_6r":
+        if self._prebuilt is not None or not SOLVERS[self._plan.solver_name].rr_tensor:
             return
         from ssik.kinematics.poe_to_dh import poe_to_dh
         from ssik.solvers.ikgeo._raghavan_roth import _cached_best_leftvar

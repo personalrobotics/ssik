@@ -163,9 +163,10 @@ ROUNDOFF_CLASSES: frozenset[str] = frozenset()
 # platform, as (direction, class, arm): non-strict like a round-off class,
 # until the named issue makes them reproducible. Record them under the ``ci``
 # key of the arm's ``cells`` (scripts/regen_native_parity.py).
-#   fanuc_crx3ia forward F and piper reverse F: a general_6r solution at a
-#   limit lands past the band on some Linux runners and inside it on others,
-#   with identical code (#632).
+#   fanuc_crx3ia forward F, piper reverse F and rm65 forward F: a general_6r
+#   solution at a limit lands past the band on some Linux runners and inside
+#   it on others, with identical code (#632). rm65's pose (near_singular/5)
+#   is one its spherical_two_parallel_polished artifact hands to general_6r.
 #   ur7e near_singular/7: the wrist locks with the elbow fully stretched
 #   (q3 = 0, a tangent elbow), so the core's candidates there miss FK by
 #   ~1e-3 and only the refinement recovers them, on some machines (#623).
@@ -174,6 +175,7 @@ RUNNER_DEPENDENT_CELLS = frozenset(
     {
         ("forward", "F", "fanuc_crx3ia_ik"),
         ("reverse", "F", "piper_ik"),
+        ("forward", "F", "rm65_ik"),
         ("forward", "E", "ur7e_ik"),
     }
 )

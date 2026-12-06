@@ -6,6 +6,7 @@
 #include <vector>
 #include "ssik_cpp/parallel.hpp"
 #include "ssik_cpp/solvers/general_6r.hpp"
+#include "ssik_cpp/solvers/spherical_two_parallel_polished.hpp"
 
 namespace ssik::piper_ik {
 
@@ -784,10 +785,97 @@ inline void rr_coeffs(const double t12[12], rr_detail::Mat14x9& p_sin,
   q(13, 7) = -6.651197926440109e-7*T_11*_t131 - T_8*_t398 + 2.8467313801486771e-14*T_9*_t23 + T_9*_t397 + T_9*_t400 - _t110*_t21 - _t110*_t25 + _t115*_t286 - _t115*_t388 - _t118*_t380 + _t2*_t384 - _t22*_t405 + _t27*_t393 - _t27*_t404 + _t30*_t393 - _t30*_t404 + _t33*_t399 - 8.0765924306726884e-24*_t332 - _t34*_t383 + 2.1562745311887923e-16*_t343 - 3.0262950566323266e-8*_t346 + 2.1562745311887923e-16*_t347 - 3.0262950566323266e-8*_t348 - 4.3125490623775847e-16*_t349 + 2.8467313801486765e-14*_t350 + 8.166418311083656e-19*_t351 + 8.1664183109574383e-19*_t354 + 2.8467313801486765e-14*_t355 - 4.9303806576313238e-32*_t378 - _t379*_t40 - _t38*_t389 + _t381*_t52 + 6.052590113101328e-8*_t382 + _t383*_t42 - 8.0765924304547459e-24*_t385 - 6.651197926440108e-7*_t386 - 8.0765924306726884e-24*_t387 + _t388*_t64 + _t389*_t62 + _t390*_t67 + _t391*_t43 - 8.0765924304547429e-24*_t392 + 2.4651903288156619e-32*_t395 - 2.8773384999456289e-32*_t396 - _t4*_t405 - 2.1562745311887911e-16*_t401 + 2.4651903288156619e-32*_t402 - 5.6933402640226886e-14*_t403 + 2.1562745311887923e-16*_t45 + 5.7546769998912579e-32*_t48 + 8.0765924306726899e-24*_t49 + 8.8753762973826489e-23*_t53 - 8.0765924304547429e-24*_t56 + 2.3695324518718017e-15*_t58 + 5.7546769998912579e-32*_t63 + 8.0765924306726884e-24*_t65 + 8.8753762973826466e-23*_t68 - 8.8753762973826478e-23*_t78 + 2.3695324518718021e-15*_t79 - 8.8753762973826466e-23*_t84 - 2.8773384999456289e-32*_t86 + 2.8773384999456289e-32*_t92 - 2.1562745311887909e-16*_t95;
 }
 
+// The idealized chain the closed form seeds from: the wrist joint origins
+// at their axes' least-squares common point (#729).
+inline JointConsts<DOF> ideal_consts() {
+  JointConsts<DOF> c;
+  c.axis[0] = Eigen::Vector3d(0.0, 0.0, 1.0);
+  c.t_left[0] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.123,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.t_right[0] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.0,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.type[0] = JointType::Revolute;
+  c.axis[1] = Eigen::Vector3d(6.976229645233854e-06, 0.9999999999689885, -3.654504355365094e-06);
+  c.t_left[1] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.0,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.t_right[1] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.0,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.type[1] = JointType::Revolute;
+  c.axis[2] = Eigen::Vector3d(6.976229645233854e-06, 0.9999999999689885, -3.654504355365094e-06);
+  c.t_left[2] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, -0.28357887650558533,
+       0.0, 1.0, 0.0, 2.0832867527488934e-06,
+       0.0, 0.0, 1.0, 0.02872493160113518,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.t_right[2] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.0,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.type[2] = JointType::Revolute;
+  c.axis[3] = Eigen::Vector3d(0.9961958126251529, -1.0304431383719582e-05, 0.08714300202500522);
+  c.t_left[3] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.24788291198746099,
+       0.0, 1.0, 0.0, -1.4023744308673851e-06,
+       0.0, 0.0, 1.0, 0.043722168750997326,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.t_right[3] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.0,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.type[3] = JointType::Revolute;
+  c.axis[4] = Eigen::Vector3d(6.976229645233854e-06, 0.9999999999689885, -3.654504355365094e-06);
+  c.t_left[4] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.0,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.t_right[4] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.0,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.type[4] = JointType::Revolute;
+  c.axis[5] = Eigen::Vector3d(0.9961958126251529, -1.0304431383719583e-05, 0.08714300202500525);
+  c.t_left[5] = (Eigen::Matrix4d() <<
+       1.0, 0.0, 0.0, 0.0,
+       0.0, 1.0, 0.0, 0.0,
+       0.0, 0.0, 1.0, 0.0,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.t_right[5] = (Eigen::Matrix4d() <<
+       0.08714300198523307, 1.06354611881728e-05, 0.9961958126251524, 0.09065894638680788,
+       -4.248531530165266e-06, 0.9999999999378841, -1.0304431383719578e-05, -7.708224044894751e-07,
+       -0.9961958126728658, -3.3344102356283974e-06, 0.0871430020250052, 0.00787139768623113,
+       0.0, 0.0, 0.0, 1.0).finished();
+  c.type[5] = JointType::Revolute;
+  return c;
+}
+
+// |sin| of the wrist angle below which a pose falls back to general_6r.
+constexpr double kWristGuard = 0.08852978719719598;
+
 // Self-contained IK solve -- header-only C++, no Python runtime.
 inline std::vector<Solution<DOF>> solve(
     const Pose& T, const ArtifactParams<DOF>& p = {}) {
-  return general_6r_artifact_solve(consts(), rr_consts(), rr_coeffs, limits(), T, p);
+  const auto fast = [](const Pose& tp) {
+    return spherical_two_parallel_polished_fast_solve(
+        consts(), ideal_consts(), kWristGuard, tp);
+  };
+  return general_6r_artifact_solve(
+      consts(), rr_consts(), rr_coeffs, limits(), T, p, fast);
 }
 
 // Parallel batch solve: result[i] == solve(Ts[i], p), fanned across poses.

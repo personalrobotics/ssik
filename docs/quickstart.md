@@ -112,7 +112,7 @@ sols = franka_panda_ik.solve(T_target)        # every analytical IK branch
 
 | Module | Arm | Class | base_link | ee_link |
 |---|---|---|---|---|
-| `piper_ik` | AgileX PiPER | non-Pieper 6R (joints 4 & 6 tilted axis) | `base_link` | `link6` |
+| `piper_ik` | AgileX PiPER | approximately-spherical-wrist 6R (joints 4 & 6 tilted axis) | `base_link` | `link6` |
 
 </details>
 
@@ -246,9 +246,9 @@ sols = franka_panda_ik.solve(T_target)        # every analytical IK branch
 | `eco63_ik` | Realman ECO63 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
 | `eco65_ik` | Realman ECO65 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
 | `gen62_ik` | Realman GEN62 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
-| `rm65_ik` | Realman RM65 | non-Pieper 6R | `base_link` | `link_6` |
-| `rml63ii_ik` | Realman RML63 II | non-Pieper 6R | `base_link` | `link_6` |
-| `rml63iii_ik` | Realman RML63 III | non-Pieper 6R | `base_link` | `link_6` |
+| `rm65_ik` | Realman RM65 | approximately-spherical-wrist 6R | `base_link` | `link_6` |
+| `rml63ii_ik` | Realman RML63 II | approximately-spherical-wrist 6R | `base_link` | `link_6` |
+| `rml63iii_ik` | Realman RML63 III | approximately-spherical-wrist 6R | `base_link` | `link_6` |
 | `rx75_left_ik` | Realman RX75 (left) | approximately-spherical-shoulder 7R | `base_link` | `Link7` |
 | `rx75_right_ik` | Realman RX75 (right) | approximately-spherical-shoulder 7R | `base_link` | `Link7` |
 | `rx75s_left_ik` | Realman RX75S (left) | approximately-spherical-shoulder 7R | `l_baselink` | `l_link7` |
@@ -298,8 +298,8 @@ sols = franka_panda_ik.solve(T_target)        # every analytical IK branch
 
 | Module | Arm | Class | base_link | ee_link |
 |---|---|---|---|---|
-| `m1013_ik` | Doosan M1013 | non-Pieper 6R | `base_link` | `link_6` |
-| `m0609_ik` | Doosan M0609 | non-Pieper 6R | `base_link` | `link_6` |
+| `m1013_ik` | Doosan M1013 | approximately-spherical-wrist 6R | `base_link` | `link_6` |
+| `m0609_ik` | Doosan M0609 | approximately-spherical-wrist 6R | `base_link` | `link_6` |
 
 </details>
 

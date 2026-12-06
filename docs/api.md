@@ -122,7 +122,7 @@ mean that rule, and `False` always runs the Python backend.
 
 | solver family | prebuilt arm | arm built at runtime |
 |---|---|---|
-| `ikgeo.three_parallel`, `ikgeo.spherical_two_parallel`, `ikgeo.general_6r`, `seven_r.srs`, `seven_r.srs_polished`, `seven_r.spherical_shoulder`, `seven_r.spherical_shoulder_polished` | native | native |
+| `ikgeo.three_parallel`, `ikgeo.spherical_two_parallel`, `ikgeo.spherical_two_parallel_polished`, `ikgeo.general_6r`, `seven_r.srs`, `seven_r.srs_polished`, `seven_r.spherical_shoulder`, `seven_r.spherical_shoulder_polished` | native | native |
 | `jointlock.seven_r` | native | Python, whatever `native` says: its native data (the inner kernel and the lock samples) is fixed when an arm is onboarded, so only prebuilt arms ship it |
 | `ikgeo.spherical_two_intersecting`, `ikgeo.spherical` | no prebuilt arm | Python: no native core |
 
