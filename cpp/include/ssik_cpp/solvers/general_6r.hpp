@@ -25,7 +25,9 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <cstddef>
 #include <limits>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -634,17 +636,28 @@ std::vector<Solution<6>> general_6r_core(const JointConsts<6>& c, const RrConsts
 // in-limits solution exists at a reachable target (#524) -> seed/truncate.
 // No seeded-track or in-limits swivel fallback: those are redundant-7R specific;
 // a 6R has a discrete solution set.
-template <class CoeffFn>
+//
+// `fast` (#729), when given, is tried first at every core call: a callable
+// Pose -> std::optional<std::vector<Solution<6>>> whose set, when it has one,
+// replaces the RR core's (spherical_two_parallel_polished.hpp). The limit,
+// rescue and finalize stages are the same either way, so a pose `fast` declines
+// is solved exactly as a general_6r artifact solves it.
+template <class CoeffFn, class FastFn = std::nullptr_t>
 std::vector<Solution<6>> general_6r_artifact_solve(const JointConsts<6>& c, const RrConsts& rr,
                                                    CoeffFn&& coeffs, const JointLimits<6>& lim,
-                                                   const Pose& T, const ArtifactParams<6>& p) {
+                                                   const Pose& T, const ArtifactParams<6>& p,
+                                                   FastFn&& fast = nullptr) {
   // force_refine=True on the general_6r SolverSpec (#528): the artifact always
   // polishes marginal near-double-root candidates, so the native set matches the
   // Python oracle.
   // The analytic solve: the RR core with the singular-continuum slide
   // (continuum.hpp) applied to its flagged solutions, seeded or not. The rescue
   // re-solves unseeded and raw, as the Python artifact's rescue does.
-  const auto core = [&](const Pose& tp, const std::array<double, 6>* seed, bool limits) {
+  const auto core = [&](const Pose& tp, const std::array<double, 6>* seed,
+                        bool limits) -> std::vector<Solution<6>> {
+    if constexpr (!std::is_same_v<std::decay_t<FastFn>, std::nullptr_t>) {
+      if (auto f = fast(tp)) return std::move(*f);
+    }
     std::vector<int> free;
     auto sols = general_6r_core(c, rr, coeffs, tp, kGeneral6rFkAtol, kGeneral6rDedupAtol,
                                /*allow_refinement=*/true, p.refinement_max_iters,

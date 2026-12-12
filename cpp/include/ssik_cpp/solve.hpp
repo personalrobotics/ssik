@@ -36,6 +36,7 @@
 #include "ssik_cpp/solvers/jointlock_seven_r.hpp"
 #include "ssik_cpp/solvers/spherical_shoulder.hpp"
 #include "ssik_cpp/solvers/spherical_two_parallel.hpp"
+#include "ssik_cpp/solvers/spherical_two_parallel_polished.hpp"
 #include "ssik_cpp/solvers/srs.hpp"
 #include "ssik_cpp/solvers/srs_polished.hpp"
 #include "ssik_cpp/solvers/three_parallel.hpp"
@@ -62,7 +63,8 @@ inline const std::vector<std::string>& native_families() {
       "ikgeo.three_parallel",          "ikgeo.spherical_two_parallel",
       "ikgeo.general_6r",              "seven_r.srs",
       "seven_r.srs_polished",          "seven_r.spherical_shoulder",
-      "seven_r.spherical_shoulder_polished", "jointlock.seven_r"};
+      "seven_r.spherical_shoulder_polished", "jointlock.seven_r",
+      "ikgeo.spherical_two_parallel_polished"};
   return families;
 }
 
@@ -360,6 +362,24 @@ struct General6r {
   }
 };
 
+// ikgeo.spherical_two_parallel_polished (#729): general_6r with the
+// approximately-spherical-wrist fast path in front.
+struct SphericalTwoParallelPolished {
+  static constexpr int kDof = 6;
+  JointConsts<6> c;
+  JointConsts<6> ideal;
+  double guard = 0.0;
+  JointLimits<6> lim;
+  RrConsts rr;
+  rr_detail::RrCoeffTensor tensor;
+  std::vector<Solution<6>> solve(const Pose& T, const ArtifactParams<6>& p) const {
+    const auto fast = [this](const Pose& tp) {
+      return spherical_two_parallel_polished_fast_solve(c, ideal, guard, tp);
+    };
+    return general_6r_artifact_solve(c, rr, TensorCoeffs{&tensor}, lim, T, p, fast);
+  }
+};
+
 struct Srs {
   static constexpr int kDof = 7;
   JointConsts<7> c;
@@ -411,8 +431,8 @@ struct JointlockHp {
   }
 };
 
-using Impl =
-    std::variant<ThreeParallel, General6r, Srs, SphericalShoulder, JointlockRr, JointlockHp>;
+using Impl = std::variant<ThreeParallel, General6r, SphericalTwoParallelPolished, Srs,
+                          SphericalShoulder, JointlockRr, JointlockHp>;
 
 inline Impl read_three_parallel(Reader& r, bool spherical_two_parallel) {
   ThreeParallel f;
@@ -432,6 +452,30 @@ inline Impl read_general_6r(Reader& r) {
   r.i32("q_rc", {-1, 2});
   f.tensor = read_rr_tensor(r, {}, 0, {0, r.extent("mono_factors", 0)}, {0, r.extent("po_rc", 0)},
                             {0, r.extent("q_rc", 0)});
+  return f;
+}
+
+inline Impl read_spherical_two_parallel_polished(Reader& r) {
+  SphericalTwoParallelPolished f;
+  f.c = read_joints<6>(r);
+  f.lim = read_limits<6>(r);
+  f.rr = read_rr_consts(r, {}, 0);
+  r.i32("mono_factors", {-1, 3});
+  r.i32("po_rc", {-1, 2});
+  r.i32("q_rc", {-1, 2});
+  f.tensor = read_rr_tensor(r, {}, 0, {0, r.extent("mono_factors", 0)}, {0, r.extent("po_rc", 0)},
+                            {0, r.extent("q_rc", 0)});
+  const auto& axis = r.f64("ideal_axis", {6, 3});
+  const auto& tl = r.f64("ideal_t_left", {6, 4, 4});
+  const auto& tr = r.f64("ideal_t_right", {6, 4, 4});
+  for (int j = 0; j < 6; ++j) {
+    for (int k = 0; k < 3; ++k) f.ideal.axis[j][k] = axis[3 * j + k];
+    f.ideal.t_left[j] = mat4(tl, 16 * j);
+    f.ideal.t_right[j] = mat4(tr, 16 * j);
+    f.ideal.type[j] = JointType::Revolute;
+  }
+  f.guard = r.f64("wrist_guard", {})[0];
+  if (!(f.guard >= 0.0)) fail(r.family(), "array 'wrist_guard' must be >= 0");
   return f;
 }
 
@@ -572,6 +616,7 @@ inline Impl read(const SolverData& data) {
     if (f == "ikgeo.three_parallel") return read_three_parallel(r, false);
     if (f == "ikgeo.spherical_two_parallel") return read_three_parallel(r, true);
     if (f == "ikgeo.general_6r") return read_general_6r(r);
+    if (f == "ikgeo.spherical_two_parallel_polished") return read_spherical_two_parallel_polished(r);
     if (f == "seven_r.srs") return read_srs(r, false);
     if (f == "seven_r.srs_polished") return read_srs(r, true);
     if (f == "seven_r.spherical_shoulder") return read_spherical_shoulder(r, false);

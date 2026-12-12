@@ -618,29 +618,29 @@ upstream_description = "piper_description"
 base_link = "base_link"
 ee_link = "link6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R (joints 4 & 6 tilted axis)"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R (joints 4 & 6 tilted axis)"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false
 build_time_sec = 25
-artifact_size_kb = 88
+artifact_size_kb = 101
 sample_q = [0.3, 0.7, -0.5, 0.2, 0.4, -0.1]
 fk_ceiling_fuzz = 1e-4
 platform_drift = true
 drift_markers = [
     "_solve_algebraic",
     "_build_pq_matrices",
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
 ]
 
 [arms.piper_ik.bench]
-ms_mean = 0.41
-ms_ci95 = 0.01
-max_fk = 5.0e-06
-sols_min = 1
-sols_max = 10
+ms_mean = 0.24
+ms_ci95 = 0.04
+max_fk = 9.1e-06
+sols_min = 2
+sols_max = 13
 
 
 [arms.piper_ik.eaik]
@@ -2393,26 +2393,26 @@ fixture_source = "DoosanRobotics/doosan-robot2 (dsr_description2, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 85
+artifact_size_kb = 93
 sample_q = [1.72, -2.89, -2.56, -6.08, 3.94, 5.19]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
 [arms.m1013_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.41
-ms_ci95 = 0.01
-max_fk = 7.6e-06
+ms_mean = 0.07
+ms_ci95 = 0.02
+max_fk = 1.8e-06
 sols_min = 2
 sols_max = 9
 
@@ -2429,28 +2429,28 @@ fixture_source = "DoosanRobotics/doosan-robot2 (dsr_description2, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 87
+artifact_size_kb = 95
 sample_q = [1.72, -2.89, -2.4, -6.08, 3.94, 5.19]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
 [arms.m0609_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.50
-ms_ci95 = 0.09
-max_fk = 9.5e-06
-sols_min = 2
-sols_max = 9
+ms_mean = 0.10
+ms_ci95 = 0.03
+max_fk = 7.1e-06
+sols_min = 4
+sols_max = 8
 
 [arms.m0609_ik.eaik]
 supported = false
@@ -2828,24 +2828,24 @@ fixture_source = "RealManRobot/rm_models (RM65/RM65-B, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 20
+artifact_size_kb = 84
 sample_q = [0.851, -1.04, -2.16, -3, 1.4, 5.18]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
 [arms.rm65_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.70
+ms_mean = 0.05
 ms_ci95 = 0.03
 max_fk = 9.4e-06
 sols_min = 8
@@ -2864,26 +2864,26 @@ fixture_source = "RealManRobot/rm_models (RML63/RML63II-B, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 20
+artifact_size_kb = 103
 sample_q = [0.851, -1.43, -2.88, -3, 1.95, 5.18]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
 [arms.rml63ii_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.64
-ms_ci95 = 0.17
-max_fk = 9.8e-06
+ms_mean = 0.16
+ms_ci95 = 0.02
+max_fk = 8.8e-06
 sols_min = 4
 sols_max = 9
 
@@ -2900,25 +2900,25 @@ fixture_source = "RealManRobot/rm_models (RML63/RML63III-B, Apache-2.0)"
 base_link = "base_link"
 ee_link = "link_6"
 dof = 6
-solver = "ikgeo.general_6r"
-tier = 2
-kinematic_class = "non-Pieper 6R"
-short_class = "non-Pieper 6R"
-class_tags = ["non-Pieper", "6R"]
+solver = "ikgeo.spherical_two_parallel_polished"
+tier = 0
+kinematic_class = "approximately-spherical-wrist 6R"
+short_class = "approximately-spherical-wrist 6R"
+class_tags = ["spherical-wrist", "approximate", "6R", "Pieper"]
 slow_build = false  # set true if the build is minutes (cached-RR 7R)
 build_time_sec = 1
-artifact_size_kb = 20
+artifact_size_kb = 97
 sample_q = [0.851, -1.43, -2.88, -3, 1.95, 5.18]
 fk_ceiling_fuzz = 1e-04  # from the validation smoke (~10x worst FK)
 platform_drift = true
 drift_markers = [
-    'SOLVER_NAME = "ikgeo.general_6r"',
+    'SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"',
     "def solve(",
 ]
 
 [arms.rml63iii_ik.bench]  # filled by scripts/regen_bench.py
-ms_mean = 0.47
-ms_ci95 = 0.03
+ms_mean = 0.16
+ms_ci95 = 0.02
 max_fk = 9.4e-06
 sols_min = 4
 sols_max = 9

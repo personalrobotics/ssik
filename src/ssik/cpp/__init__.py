@@ -282,7 +282,7 @@ def solver_data(arm: Manipulator) -> SolverData:
                 "fixed when an arm is onboarded, so only the prebuilt jointlock arms "
                 "(Manipulator.from_prebuilt) ship them",
             )
-    elif family == "ikgeo.general_6r":
+    elif family in ("ikgeo.general_6r", "ikgeo.spherical_two_parallel_polished"):
         # A prebuilt arm's shipped tensor, the one its native=True path uses.
         if prebuilt is not None:
             geometry = prebuilt._rr_native_geometry()

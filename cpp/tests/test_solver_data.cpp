@@ -134,6 +134,20 @@ SolverData general_6r() {
   return d;
 }
 
+// ikgeo.spherical_two_parallel_polished (#729): general_6r's arrays plus the
+// idealized chain and the wrist guard.
+SolverData spherical_two_parallel_polished() {
+  SolverData d = general_6r();
+  d.family = "ikgeo.spherical_two_parallel_polished";
+  SolverData ideal;
+  add_joints(ideal, 6);
+  d.arrays["ideal_axis"] = ideal.arrays["axis"];
+  d.arrays["ideal_t_left"] = ideal.arrays["t_left"];
+  d.arrays["ideal_t_right"] = ideal.arrays["t_right"];
+  d.arrays["wrist_guard"] = f64_scalar(0.01);
+  return d;
+}
+
 SolverData srs(const char* family = "seven_r.srs") {
   SolverData d;
   d.family = family;
@@ -254,6 +268,7 @@ int main() {
   for (const auto& [name, d] : std::vector<std::pair<std::string, SolverData>>{
            {"three_parallel", ur5()},
            {"general_6r", general_6r()},
+           {"spherical_two_parallel_polished", spherical_two_parallel_polished()},
            {"srs", srs()},
            {"srs_polished", srs("seven_r.srs_polished")},
            {"spherical_shoulder", spherical_shoulder()},
@@ -277,7 +292,7 @@ int main() {
       check(false, std::string("spherical_two_parallel rejected: ") + e.what());
     }
   }
-  check(ssik::native_families().size() == 8, "native_families() has the 8 families");
+  check(ssik::native_families().size() == 9, "native_families() has the 9 families");
 
   // A real solve and fk round trip through the dispatch.
   {
@@ -400,6 +415,20 @@ int main() {
       [](SolverData& d) { d.arrays["left_bilinear"].i32[1] = 0; });
   bad("stacked joint roles not a permutation", jointlock_rr(),
       [](SolverData& d) { d.arrays["right_bilinear"].i32[2 * 9] = 5; });
+
+  // The polished 6R family's own arrays (#729).
+  bad("polished 6R without ideal_axis", spherical_two_parallel_polished(),
+      [](SolverData& d) { d.arrays.erase("ideal_axis"); });
+  bad("polished 6R ideal_t_left (5, 4, 4)", spherical_two_parallel_polished(),
+      [](SolverData& d) { d.arrays["ideal_t_left"] = f64({5, 4, 4}); });
+  bad("polished 6R wrist_guard (1,)", spherical_two_parallel_polished(),
+      [](SolverData& d) { d.arrays["wrist_guard"] = f64({1}, 0.01); });
+  bad("polished 6R negative wrist_guard", spherical_two_parallel_polished(),
+      [](SolverData& d) { d.arrays["wrist_guard"] = f64_scalar(-0.01); });
+  bad("polished 6R NaN wrist_guard", spherical_two_parallel_polished(),
+      [&](SolverData& d) { d.arrays["wrist_guard"] = f64_scalar(nan); });
+  bad("ideal arrays on general_6r", general_6r(),
+      [](SolverData& d) { d.arrays["wrist_guard"] = f64_scalar(0.01); });
 
   // Jointlock RR CSR offsets: monotone, from 0 to the row count, and monomial
   // indices local to their sample.

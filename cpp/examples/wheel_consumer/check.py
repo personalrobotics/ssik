@@ -76,6 +76,7 @@ SOLVER_ARMS = [
     "ur5_ik",  # ikgeo.three_parallel
     "irb120_ik",  # ikgeo.spherical_two_parallel
     "jaco2_ik",  # ikgeo.general_6r
+    "m1013_ik",  # ikgeo.spherical_two_parallel_polished
     "iiwa14_ik",  # seven_r.srs
     "gen3_ik",  # seven_r.srs_polished
     "franka_panda_ik",  # seven_r.spherical_shoulder

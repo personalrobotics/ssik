@@ -94,7 +94,7 @@ Each loop below is one arm's interactive demo running for ~3 seconds: one arm tr
 
 <img src="docs/assets/per_arm/jaco2_ik.gif" alt="Kinova JACO 2 IK demo" height="256">
 
-**AgileX PiPER**: non-Pieper 6R. EAIK refuses ("6R-Unknown Kinematic Class").
+**AgileX PiPER**: approximately-spherical-wrist 6R (its tilted wrist axes miss a common point by 6e-5 m). EAIK refuses ("6R-Unknown Kinematic Class").
 
 <img src="docs/assets/per_arm/piper_ik.gif" alt="AgileX PiPER IK demo" height="256">
 
@@ -257,7 +257,7 @@ The wheel ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> ready-to-import ar
 
 | Module | Arm | Class | base_link | ee_link |
 |---|---|---|---|---|
-| `piper_ik` | AgileX PiPER | **non-Pieper 6R** (joints 4 & 6 tilted axis) | `base_link` | `link6` |
+| `piper_ik` | AgileX PiPER | approximately-spherical-wrist 6R (joints 4 & 6 tilted axis) | `base_link` | `link6` |
 
 </details>
 
@@ -391,9 +391,9 @@ The wheel ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> ready-to-import ar
 | `eco63_ik` | Realman ECO63 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
 | `eco65_ik` | Realman ECO65 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
 | `gen62_ik` | Realman GEN62 | three-parallel 6R (UR-class) | `base_link` | `link_6` |
-| `rm65_ik` | Realman RM65 | **non-Pieper 6R** | `base_link` | `link_6` |
-| `rml63ii_ik` | Realman RML63 II | **non-Pieper 6R** | `base_link` | `link_6` |
-| `rml63iii_ik` | Realman RML63 III | **non-Pieper 6R** | `base_link` | `link_6` |
+| `rm65_ik` | Realman RM65 | approximately-spherical-wrist 6R | `base_link` | `link_6` |
+| `rml63ii_ik` | Realman RML63 II | approximately-spherical-wrist 6R | `base_link` | `link_6` |
+| `rml63iii_ik` | Realman RML63 III | approximately-spherical-wrist 6R | `base_link` | `link_6` |
 | `rx75_left_ik` | Realman RX75 (left) | **approximately-spherical-shoulder 7R** | `base_link` | `Link7` |
 | `rx75_right_ik` | Realman RX75 (right) | **approximately-spherical-shoulder 7R** | `base_link` | `Link7` |
 | `rx75s_left_ik` | Realman RX75S (left) | **approximately-spherical-shoulder 7R** | `l_baselink` | `l_link7` |
@@ -443,8 +443,8 @@ The wheel ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> ready-to-import ar
 
 | Module | Arm | Class | base_link | ee_link |
 |---|---|---|---|---|
-| `m1013_ik` | Doosan M1013 | **non-Pieper 6R** | `base_link` | `link_6` |
-| `m0609_ik` | Doosan M0609 | **non-Pieper 6R** | `base_link` | `link_6` |
+| `m1013_ik` | Doosan M1013 | approximately-spherical-wrist 6R | `base_link` | `link_6` |
+| `m0609_ik` | Doosan M0609 | approximately-spherical-wrist 6R | `base_link` | `link_6` |
 
 </details>
 
@@ -934,7 +934,7 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
-| PiPER (**non-Pieper 6R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 410 ± 10 µs / FK 5e-6 / 1-10 sols |
+| PiPER (approximately-spherical-wrist 6R) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 240 ± 40 µs / FK 9e-6 / 2-13 sols |
 
 </details>
 
@@ -1068,9 +1068,9 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 | ECO63 (three-parallel 6R) | 5 ± 1 µs / FK 6e-16 / 2 sols | 10 ± 0 µs / FK 2e-13 / 2-4 sols |
 | ECO65 (three-parallel 6R) | 3 ± 0 µs / FK 9e-16 / 2 sols | 10 ± 0 µs / FK 3e-13 / 2-4 sols |
 | GEN62 (three-parallel 6R) | 4 ± 0 µs / FK 2e-14 / 2-4 sols | 20 ± 0 µs / FK 5e-15 / 2-4 sols |
-| RM65 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 700 ± 30 µs / FK 9e-6 / 8-38 sols |
-| RML63 II (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 640 ± 170 µs / FK 1e-5 / 4-9 sols |
-| RML63 III (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 470 ± 30 µs / FK 9e-6 / 4-9 sols |
+| RM65 (approximately-spherical-wrist 6R) | **refuses** ("6R-Unknown Kinematic Class") | 50 ± 30 µs / FK 9e-6 / 8-38 sols |
+| RML63 II (approximately-spherical-wrist 6R) | **refuses** ("6R-Unknown Kinematic Class") | 160 ± 20 µs / FK 9e-6 / 4-9 sols |
+| RML63 III (approximately-spherical-wrist 6R) | **refuses** ("6R-Unknown Kinematic Class") | 160 ± 20 µs / FK 9e-6 / 4-9 sols |
 | RX75 L (**approximately-spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 310 ± 10 µs / FK 1e-10 / 28-64 sols |
 | RX75 R (**approximately-spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 390 ± 90 µs / FK 1e-10 / 28-72 sols |
 | RX75S L (**approximately-spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 340 ± 10 µs / FK 1e-10 / 36-76 sols |
@@ -1120,8 +1120,8 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
-| M1013 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 410 ± 10 µs / FK 8e-6 / 2-9 sols |
-| M0609 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 500 ± 90 µs / FK 1e-5 / 2-9 sols |
+| M1013 (approximately-spherical-wrist 6R) | **refuses** ("6R-Unknown Kinematic Class") | 70 ± 20 µs / FK 2e-6 / 2-9 sols |
+| M0609 (approximately-spherical-wrist 6R) | **refuses** ("6R-Unknown Kinematic Class") | 100 ± 30 µs / FK 7e-6 / 4-8 sols |
 
 </details>
 
@@ -1200,7 +1200,9 @@ flowchart TD
     P3 -->|yes| B0["ikgeo.three_parallel<br/>UR3 / UR5 / UR10"]:::cf
     P3 -->|no| WM{"spherical wrist?<br/>axes 3·4·5 meet"}
     WM -->|yes| B1["ikgeo.spherical_*<br/>shoulder specialisation picks the variant<br/>Puma · Fanuc · IRB120 · xArm6"]:::cf
-    WM -->|no| B4["ikgeo.general_6r<br/>Raghavan–Roth + AE-3<br/>JACO 2 · Piper"]:::rr
+    WM -->|no| NW{"within 1e-4 m?<br/>e.g. π/2 written 1.5708"}
+    NW -->|yes| B5["ikgeo.spherical_two_parallel_polished<br/>closed form on the idealized wrist + polish<br/>RM65 · M1013 · PiPER"]:::cf
+    NW -->|no| B4["ikgeo.general_6r<br/>Raghavan–Roth + AE-3<br/>JACO 2 · FANUC CRX"]:::rr
 
     classDef cf fill:#d3f9d8,stroke:#2f9e44,color:#0b2e13;
     classDef rr fill:#dbe4ff,stroke:#4263eb,color:#0b1a40;

@@ -72,6 +72,7 @@ KNOWN_FORWARD: dict[str, dict[str, tuple[str, ...]]] = {
         "fanuc_crx3ia_ik": ALL,
         "openarm_left_ik": ALL,
         "openarm_right_ik": ALL,
+        "rm65_ik": ("linux",),
         "rx75s_left_ik": ALL,
     },
     "G": {

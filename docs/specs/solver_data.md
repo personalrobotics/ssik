@@ -76,6 +76,18 @@ tensor (`ssik::rr_detail::RrCoeffTensor`) of the arm.
 `linearity_joint`, the two `left_bilinear`, the two `right_bilinear` and
 `drop_joint` together name each of the joints 0 to 5 exactly once.
 
+### `ikgeo.spherical_two_parallel_polished`
+
+Every `ikgeo.general_6r` array, of the arm's own chain (the fallback near the
+wrist singularity), plus the idealized chain the closed form seeds from and
+the guard that picks between them.
+
+| name | shape | meaning |
+|---|---|---|
+| `ideal_axis` | (6, 3) | joint axes of the idealized chain |
+| `ideal_t_left`, `ideal_t_right` | (6, 4, 4) | its fixed transforms: the arm's own, with the three wrist joint origins at their axes' least-squares common point and the tool point unchanged, in the canonical wrist gauge |
+| `wrist_guard` | () | `|sin|` of the wrist angle, >= 0, below which a pose is solved by `ikgeo.general_6r` on the arm's own chain |
+
 ### `seven_r.srs`, `seven_r.srs_polished`
 
 The fields of `ssik::SrsConsts`.
@@ -157,9 +169,9 @@ basis. The joint-role and index rules of `ikgeo.general_6r` hold per sample.
   those cases, and when a family's native geometry check rejects an arm the
   dispatcher put in that family.
 
-A prebuilt arm's `ikgeo.general_6r` and `jointlock.seven_r` data come from the
-tensors shipped with its artifact, so they are the data its
-`solve(native=True)` uses.
+A prebuilt arm's `ikgeo.general_6r`, `ikgeo.spherical_two_parallel_polished`
+and `jointlock.seven_r` data come from the tensors shipped with its artifact,
+so they are the data its `solve(native=True)` uses.
 
 ## Versioning
 

@@ -13,9 +13,9 @@ run ``ssik build <your.urdf> --base <yours> --ee <yours>`` to
 produce an artifact correct for your hardware.
 
 DOF: 6    BASE_LINK: "base_link"    EE_LINK: "link_6"
-Solver: ``ikgeo.general_6r`` (tier 2)
+Solver: ``ikgeo.spherical_two_parallel_polished`` (tier 0)
 Expected median IK time: ~5.0 ms on commodity
-single-thread hardware. FLOP budget: 30,000,000 per solve.
+single-thread hardware. FLOP budget: 40,000 per solve.
 
 Usage:
 
@@ -65,13 +65,14 @@ from ssik.refinement.rescue import rescue_via_T_perturbation as _rescue_via_T_pe
 from ssik.postprocess import finalize_solutions as _ps_finalize
 from ssik._native import try_native_solve as _try_native_solve
 from pathlib import Path as _Path
+from ssik.solvers.ikgeo.spherical_two_parallel_polished import fast_solve as _polished_fast_solve
 from ssik.subproblems._rotation import rotation_matrix as _rotation_matrix
 
-SOLVER_NAME = "ikgeo.general_6r"
-SOLVER_TIER = 2
+SOLVER_NAME = "ikgeo.spherical_two_parallel_polished"
+SOLVER_TIER = 0
 EXPECTED_MS_MEDIAN = 5.0
-FLOP_BUDGET = 30000000
-DISPATCH_REASON = 'No tier-0 (Pieper-class) match.\nTier-2 numeric Raghavan-Roth + Manocha-Canny pipeline with AE-3 leftvar selection. Closes the EAIK coverage gap (Kinova JACO 2 classical, Agilex Piper, custom non-Pieper 6R).\nWeaker structural matches (not used):\n  - axes[1] parallel to axes[2] (would match tier-1 `two_parallel`, but tier-2 RR is ~50x faster)'
+FLOP_BUDGET = 40000
+DISPATCH_REASON = 'Wrist axes (3, 4, 5) meet within 2.6e-07 m (exact gate 1e-08 m, accepted up to 0.0001 m) AND axes[1] parallel to axes[2].\nClosed-form spherical_two_parallel on the idealized wrist, Newton-polished on the true chain; general_6r within |sin q5| < 5.6e-03 of the wrist singularity.'
 BASE_LINK = "base_link"
 EE_LINK = "link_6"
 DOF = 6
@@ -1003,7 +1004,11 @@ def solve(
         if _native_sols is not None:
             return _native_sols
     T = np.asarray(T_target, dtype=np.float64)
-    candidates = _solve_algebraic(T)
+    # Approximately-spherical wrist (#729): closed-form on the idealized
+    # wrist, polished on this chain. None near the wrist singularity, where
+    # the general_6r path below solves the pose.
+    _fast = _polished_fast_solve(_KB, T, policy)
+    candidates = _solve_algebraic(T) if _fast is None else []
     # Per candidate, whether it may sample a singular continuum
     # (ssik.continuum): set from its Jacobian below.
     _free = [_NOT_FLAGGED] * len(candidates)
@@ -1152,6 +1157,8 @@ def solve(
     # "no in-limits solution exists", so it must not depend on the
     # seed-tolerance / max_solutions filters (a seed filter emptying a
     # non-empty in-limits set is a user preference, not a missing solution).
+    if _fast is not None:
+        solutions = _fast
     _in_limits = _ps_finalize(
         solutions, _KB, respect_limits=respect_limits, T_target=T
     )

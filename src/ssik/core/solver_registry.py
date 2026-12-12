@@ -79,6 +79,13 @@ class SolverSpec:
         """Import path of the live solver module (defines ``solve``)."""
         return f"ssik.solvers.{self.name}"
 
+    @property
+    def rr_tensor(self) -> bool:
+        """Whether the artifact carries a Raghavan-Roth tensor (the ``_rr.npz``
+        sidecar its native path needs): general_6r, and the families whose
+        artifact falls back to it (#729)."""
+        return self.composer == f"{_COMPOSE}.general_6r"
+
 
 def _spec(name: str, tier: int, ms: float, flops: int, **kw: object) -> SolverSpec:
     return SolverSpec(name=name, tier=tier, expected_ms=ms, flop_budget=flops, **kw)  # type: ignore[arg-type]
@@ -148,6 +155,22 @@ SOLVERS: dict[str, SolverSpec] = {
             2,
             5.0,
             30_000_000,
+            needs_symbolic_precompute=True,
+            composer=f"{_COMPOSE}.general_6r",
+            force_refine=True,
+            polish_accepted=True,
+            continuum="rank",
+        ),
+        # Approximately-spherical-wrist arms (#729): spherical_two_parallel on
+        # the idealized wrist, polished on the true chain, and general_6r on the
+        # true chain near the wrist singularity. The artifact is the general_6r
+        # artifact with that fast path in front, so it carries general_6r's
+        # composer, settings and RR tensor for the fallback.
+        _spec(
+            "ikgeo.spherical_two_parallel_polished",
+            0,
+            5.0,
+            40_000,
             needs_symbolic_precompute=True,
             composer=f"{_COMPOSE}.general_6r",
             force_refine=True,

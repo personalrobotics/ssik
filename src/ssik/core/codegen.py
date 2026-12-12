@@ -298,8 +298,15 @@ def _render_specialised(
         buf.write("from pathlib import Path as _Path\n")
     elif plan.solver_name in _NATIVE_SOLVER_FAMILIES:
         buf.write("from ssik._native import try_native_solve as _try_native_solve\n")
-    if plan.solver_name == "ikgeo.general_6r":
+    if SOLVERS[plan.solver_name].rr_tensor:
         buf.write("from pathlib import Path as _Path\n")
+    if plan.solver_name == _POLISHED_6R:
+        # The approximately-spherical-wrist fast path (#729), tried before the
+        # general_6r body below, which stays the fallback near the wrist singularity.
+        buf.write(
+            "from ssik.solvers.ikgeo.spherical_two_parallel_polished import "
+            "fast_solve as _polished_fast_solve\n"
+        )
     buf.write("from ssik.subproblems._rotation import rotation_matrix as _rotation_matrix\n\n")
     buf.write(f'SOLVER_NAME = "{plan.solver_name}"\n')
     buf.write(f"SOLVER_TIER = {plan.tier}\n")
@@ -312,7 +319,7 @@ def _render_specialised(
     buf.write("\n")
     buf.write(_render_kinbody_builder())
     buf.write("\n\n")
-    if plan.solver_name == "ikgeo.general_6r":
+    if SOLVERS[plan.solver_name].rr_tensor:
         buf.write(_render_rr_native_loader())
         buf.write("\n")
     if plan.solver_name == "jointlock.seven_r":
@@ -336,13 +343,56 @@ def _render_specialised(
                 force_refine=_spec.force_refine,
                 polish_accepted=_spec.polish_accepted,
                 emit_native=plan.solver_name in _NATIVE_SOLVER_FAMILIES,
-                native_rr=plan.solver_name == "ikgeo.general_6r",
+                native_rr=_spec.rr_tensor,
                 continuum=_spec.continuum,
             )
         )
+        if plan.solver_name == _POLISHED_6R:
+            body = buf.getvalue()
+            buf = StringIO()
+            buf.write(_inject_polished_fast_path(body))
     buf.write(_render_fk_alias())
     buf.write(_render_all_export())
     return buf.getvalue()
+
+
+_POLISHED_6R = "ikgeo.spherical_two_parallel_polished"
+
+# The general_6r orchestrator lines the #729 fast path hooks onto: the algebraic
+# call it skips, and the limit pass its solutions join.
+_RR_ALGEBRAIC = (
+    "    T = np.asarray(T_target, dtype=np.float64)\n    candidates = _solve_algebraic(T)\n"
+)
+_RR_IN_LIMITS = (
+    "    _in_limits = _ps_finalize(\n"
+    "        solutions, _KB, respect_limits=respect_limits, T_target=T\n"
+    "    )\n"
+)
+
+
+def _inject_polished_fast_path(source: str) -> str:
+    """Put the #729 fast path in front of a rendered general_6r ``solve()``.
+
+    The polished closed-form set, when the pose allows it, replaces the
+    algebraic candidates and joins the general_6r limit/rescue/finalize tail
+    unchanged; otherwise the general_6r body runs exactly as in a general_6r
+    artifact.
+    """
+    if source.count(_RR_ALGEBRAIC) != 1 or source.count(_RR_IN_LIMITS) != 1:
+        raise AssertionError("general_6r orchestrator changed: re-anchor the #729 fast path")
+    source = source.replace(
+        _RR_ALGEBRAIC,
+        "    T = np.asarray(T_target, dtype=np.float64)\n"
+        "    # Approximately-spherical wrist (#729): closed-form on the idealized\n"
+        "    # wrist, polished on this chain. None near the wrist singularity, where\n"
+        "    # the general_6r path below solves the pose.\n"
+        "    _fast = _polished_fast_solve(_KB, T, policy)\n"
+        "    candidates = _solve_algebraic(T) if _fast is None else []\n",
+    )
+    return source.replace(
+        _RR_IN_LIMITS,
+        "    if _fast is not None:\n        solutions = _fast\n" + _RR_IN_LIMITS,
+    )
 
 
 # The check that opens every generated solve() (#574, docs/api.md "Input
