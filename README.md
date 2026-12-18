@@ -766,7 +766,7 @@ By default `solve()` already runs `wrap_to_limits` + `respect_limits` (and, when
 
 ### Native (C++) backend — the default
 
-Every one of the <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms runs a bundled C++ implementation of the full `solve()` contract **by default** — typically **2–100× faster** than the pure-Python path (median ~25×; see [`docs/native_benchmark.md`](docs/native_benchmark.md) for the full per-arm table). Nothing to opt into:
+Every one of the <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms runs a bundled C++ implementation of the full `solve()` contract **by default** — typically **2–100× faster** than the pure-Python path (median ~30×; see [`docs/native_benchmark.md`](docs/native_benchmark.md) for the full per-arm table). Nothing to opt into:
 
 ```python
 sols = ur5_ik.solve(T_target)                                # native by default
@@ -943,8 +943,8 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
-| Rizon 4 (**non-SRS 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 1.72 ± 0.22 ms / FK 3e-10 / 4-60 sols |
-| Rizon 10 (**non-SRS 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 1.10 ± 0.02 ms / FK 2e-9 / 6-64 sols |
+| Rizon 4 (**non-SRS 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 430 ± 20 µs / FK 4e-14 / 10-64 sols |
+| Rizon 10 (**non-SRS 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 410 ± 20 µs / FK 2e-15 / 6-64 sols |
 
 </details>
 
@@ -953,7 +953,7 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
-| Kassow KR810 (**non-SRS 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 12.02 ± 1.31 ms / FK 1e-7 / 5-49 sols |
+| Kassow KR810 (**non-SRS 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 920 ± 240 µs / FK 2e-8 / 6-56 sols |
 
 </details>
 
@@ -1192,7 +1192,7 @@ flowchart TD
     WR -->|"no · offset wrist"| A1["seven_r.spherical_shoulder<br/>+ polished for drift<br/>Franka / FR3 · xArm7"]:::cf
     SH -->|no| JL["jointlock.seven_r<br/>lock 1 joint · sweep 16 · inner 6R"]:::fb
     JL --> BUILT{"artifact built?"}
-    BUILT -->|"yes · ssik build"| CRR["cached Raghavan–Roth<br/>~17 ms · Rizon · Kassow"]:::rr
+    BUILT -->|"yes · ssik build"| CRR["UFCA per lock sample<br/>cached RR / HP fallback<br/>~0.4–0.9 ms native · Rizon · Kassow"]:::rr
     BUILT -->|"no · from_urdf"| HP["Husty–Pfurner backstop<br/>symmetric-DH safe · slower"]:::fb
 
     %% 6R: Pieper-class closed-form, else Raghavan–Roth

@@ -1869,9 +1869,9 @@
   "kassow_kr810_ik": {
    "fast_pins": {
     "darwin": [
-     "uniform/1",
-     "uniform/11",
-     "uniform/12"
+     "uniform/46",
+     "uniform/90",
+     "near_singular/13"
     ],
     "linux": [
      "uniform/1",

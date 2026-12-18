@@ -670,11 +670,11 @@ fk_ceiling_fuzz = 1e-4
 platform_drift = false
 
 [arms.rizon4_ik.bench]
-ms_mean = 1.72
-ms_ci95 = 0.22
-max_fk = 2.5e-10
-sols_min = 4
-sols_max = 60
+ms_mean = 0.43
+ms_ci95 = 0.02
+max_fk = 3.7e-14
+sols_min = 10
+sols_max = 64
 
 
 [arms.rizon4_ik.eaik]
@@ -703,11 +703,11 @@ fk_ceiling_fuzz = 1e-4
 platform_drift = false
 
 [arms.kassow_kr810_ik.bench]
-ms_mean = 12.02
-ms_ci95 = 1.31
-max_fk = 9.9e-08
-sols_min = 5
-sols_max = 49
+ms_mean = 0.92
+ms_ci95 = 0.24
+max_fk = 1.6e-08
+sols_min = 6
+sols_max = 56
 
 
 [arms.kassow_kr810_ik.eaik]
@@ -736,9 +736,9 @@ fk_ceiling_fuzz = 1e-4
 platform_drift = false
 
 [arms.rizon10_ik.bench]
-ms_mean = 1.10
+ms_mean = 0.41
 ms_ci95 = 0.02
-max_fk = 2.4e-09
+max_fk = 2.0e-15
 sols_min = 6
 sols_max = 64
 
