@@ -120,8 +120,13 @@ implementation pass).
 
 ### Step 5 — Roots: QZ on the pencil (MC Theorem 2)
 Equilibrate `(A, B, C)` and solve the 24×24 pencil `M₁ − x·M₂`
-(`M₁ = [[I, 0], [0, C]]`, `M₂ = [[0, I], [−A, −B]]`) by QZ (LAPACK `dggev`;
-Eigen's `GeneralizedEigenSolver` on native). QZ never inverts `A`, so a
+(`M₁ = [[I, 0], [0, C]]`, `M₂ = [[0, I], [−A, −B]]`) by QZ. Python uses
+LAPACK's `dggev`; native uses `ssik_cpp/qz.hpp`, which runs ssik's copy of
+Eigen's `RealQZ` (`third_party/eigen_real_qz/`). Eigen's own `RealQZ` draws its
+extremely exceptional shifts from the global `std::rand()`, so at a degenerate
+pencil a native solve returned different roots on each call, and concurrent
+solves raced on `rand()`'s state (#740). The copy reseeds a generator of its own
+on every solve, which makes the result a function of the input. QZ never inverts `A`, so a
 singular leading matrix needs no fallback: its roots come back as eigenvalue
 pairs with `β = 0`, the root at infinity (the joint at π, #571), which is
 kept whatever the phase of `α`. **Drop the 8 spurious roots near `±i`** (from

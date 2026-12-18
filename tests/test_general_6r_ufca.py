@@ -17,9 +17,10 @@ near-singular configurations (where UFCA can report a target regular yet miss
 roots, so the fast path must defer them to RR), and out of reach (no solution
 on any path).
 
-Concurrency. One native arm solved from several threads at once returns, for
-every target UFCA answers, the bytes it returns serially: the fixed triple
-means a solve writes nothing.
+Repeatability. Every target, whichever path solves it, returns the same bytes
+on every native call, serially and from several threads at once: UFCA's fixed
+triple means its solve writes nothing, and RR's QZ draws its exceptional
+shifts from a generator of its own (#740).
 
 Artifact. Each arm writes its per-pose counts and worst residuals as JSON under
 pytest's ``tmp_path``; rerun with ``pytest tests/test_general_6r_ufca.py
@@ -155,26 +156,23 @@ def test_returns_every_solution_on_the_fast_path(arm: str, native: bool, tmp_pat
     assert fast_poses > 0
 
 
-@pytest.mark.parametrize("arm", ["jaco2_ik", "fanuc_crx10ia_ik"])
-def test_concurrent_native_solves_match_serial(arm: str) -> None:
+@pytest.mark.parametrize("arm", ARMS)
+def test_native_solves_are_repeatable_and_thread_safe(arm: str) -> None:
+    """Every target, on UFCA or on RR, solves to the same bytes on every call,
+    serially and from several threads at once (#740: RR's QZ once drew shifts
+    from the global std::rand(), so a degenerate target varied per call)."""
     if not _native.native_available():
         pytest.skip("native extension not built")
     m = importlib.import_module(f"ssik.prebuilt.{arm}")
-    # Targets UFCA answers: the claim is that its solve writes nothing. (The RR
-    # path at a degenerate target is not repeatable natively even serially,
-    # a pre-existing defect, #740.)
-    targets = [
-        t
-        for _, t in _poses(m, arm)
-        if fast_solve(m._KB, t, DEFAULT_TOLERANCE_POLICY.subproblem_numerical) is not None
-    ] * 4
-    assert len(targets) >= 4 * 20
+    targets = [t for _, t in _poses(m, arm)]
 
     def run(t: np.ndarray) -> bytes:
         sols = m.solve(t, respect_limits=False, native=True)
         return b"".join(np.asarray(s.q, dtype=np.float64).tobytes() for s in sols)
 
-    serial = [run(t) for t in targets]
+    first = [run(t) for t in targets]
+    again = [run(t) for t in targets]
+    assert again == first, f"{arm}: a serial re-solve differs"
     with ThreadPoolExecutor(max_workers=8) as pool:
-        threaded = list(pool.map(run, targets))
-    assert threaded == serial
+        threaded = list(pool.map(run, targets * 3))
+    assert threaded == first * 3, f"{arm}: a concurrent solve differs"
