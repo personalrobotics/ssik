@@ -261,8 +261,8 @@ same work baked into the artifact.
 A `general_6r` arm solves a regular target with UFCA
 ([#738](https://github.com/personalrobotics/ssik/issues/738)). Its solutions
 are already polished to a pose residual below `1e-12`, so this section covers
-the Raghavan-Roth path: a target UFCA reports as degenerate, and the jointlock
-sub-solves of Rizon 4 and Rizon 10.
+the Raghavan-Roth path: a target that is degenerate or near a singular
+configuration, and the jointlock sub-solves of Rizon 4 and Rizon 10.
 
 Raghavan-Roth finds its candidates with an ill-conditioned eigen-solve and accepts
 one when its FK residual is within `TolerancePolicy.subproblem_numerical`

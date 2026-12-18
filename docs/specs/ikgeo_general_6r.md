@@ -7,7 +7,7 @@ coverage gap (JACO 2 classical, Agilex Piper, custom non-Pieper 6R; via
 grid-search `gen_six_dof` as the production tier-2 path; the grid version is
 retained, vectorized and renamed `gen_six_dof_oracle`, as the cross-check.
 
-## UFCA first, Raghavan-Roth for a degenerate target (#738)
+## UFCA first, Raghavan-Roth near singular configurations (#738)
 
 A `general_6r` arm solves a target with UFCA (Wan and Harada,
 [arXiv:2612.20644](https://arxiv.org/abs/2612.20644)). UFCA computes every
@@ -16,11 +16,19 @@ fallback, and polishes each solution to a pose residual below 1e-12. It
 reports a target as degenerate when it has a continuum of solutions, an
 angle that is undetermined at a root, or a singular Jacobian at a solution.
 
-- **Regular target:** UFCA's solutions are the solution set. They pass
-  through the same limit, rescue, seed and winding steps as RR candidates do.
-- **Degenerate target:** the Raghavan-Roth pipeline below solves it
-  unchanged, including the continuum slide. So does a target where a UFCA
+- **UFCA's answer is taken** when it reports the target as regular, returns
+  at least one solution, and every returned solution has a spatial Jacobian
+  with smallest singular value at least `SIGMA_MIN = 1e-3`. Its solutions then
+  go through the same limit, rescue, seed and winding steps as RR candidates.
+- **Otherwise the Raghavan-Roth pipeline below solves the target**, unchanged
+  and including the continuum slide. It also solves a target where a UFCA
   solution misses the caller's FK gate (`policy.subproblem_numerical`).
+
+The singular-value bound is needed because, near a singular configuration,
+UFCA can report a target as regular and still miss roots. On the
+native-parity gate's 4,705 poses of the 15 arms, every such miss came with a
+returned solution whose σ_min was below 9e-5, or with no solution returned.
+At 1e-3 the guard keeps 99% of uniform targets on UFCA (2,969 of 3,000).
 
 Both backends run vendored copies of upstream 0.2.2
 (`third_party/ufca_ik/README.md`): the Python one in
@@ -40,7 +48,8 @@ The jointlock 7R sweep and the fallback of
 `tests/test_general_6r_ufca.py` is the end-to-end check, on both backends and
 all 15 `general_6r` arms. Wherever UFCA answers, the shipped `solve()` returns
 every root that RR finds with a tight or a default policy, closes FK to 1e-10,
-and returns no root twice. Concurrent native solves return the same bytes as
+and returns no root twice. The poses include the parity gate's σ_min-minimised
+near-singular configurations. Concurrent native solves return the same bytes as
 serial ones.
 
 ## Algorithm — clean-room from Tsai 1999 App. C + Manocha-Canny 1994

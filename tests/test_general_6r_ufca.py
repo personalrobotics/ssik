@@ -12,7 +12,10 @@ every oracle root, close FK to 1e-10, and return no root twice. Where it does
 not, the artifact is the RR artifact of 9.2.0 and is held to that. Poses are
 uniform within the joint limits, at special joint values (0 and multiples of
 pi/2, where roots repeat and RR's back-substitution is hardest, #595), near the
-wrist (q5 within 1e-3 rad of 0), and out of reach (no solution on any path).
+wrist (q5 within 1e-3 rad of 0), at the native-parity gate's sigma_min-minimised
+near-singular configurations (where UFCA can report a target regular yet miss
+roots, so the fast path must defer them to RR), and out of reach (no solution
+on any path).
 
 Concurrency. One native arm solved from several threads at once returns, for
 every target UFCA answers, the bytes it returns serially: the fixed triple
@@ -40,6 +43,7 @@ from ssik import _native
 from ssik.core.tolerances import DEFAULT_TOLERANCE_POLICY
 from ssik.solvers.ikgeo import general_6r
 from ssik.solvers.ikgeo.general_6r_ufca import fast_solve
+from tests import _native_parity as npar
 
 ARMS = [
     "jaco2_ik",
@@ -70,7 +74,7 @@ def _dist(a: Any, b: Any) -> float:
     return float(np.max(np.abs(d)))
 
 
-def _poses(m: Any) -> list[tuple[str, np.ndarray]]:
+def _poses(m: Any, arm: str) -> list[tuple[str, np.ndarray]]:
     lo = np.array([lim[0] if lim else -np.pi for lim in m._JOINT_LIMITS])
     hi = np.array([lim[1] if lim else np.pi for lim in m._JOINT_LIMITS])
     rng = np.random.default_rng(738)
@@ -84,6 +88,8 @@ def _poses(m: Any) -> list[tuple[str, np.ndarray]]:
         q = rng.uniform(lo, hi)
         q[4] = float(rng.uniform(-1e-3, 1e-3))
         out.append((f"near_wrist/{i}", np.asarray(m.fk(q))))
+    for i, q in enumerate(npar._full_poses(arm)["near_singular"]):
+        out.append((f"near_singular/{i}", np.asarray(m.fk(q))))
     for i in range(3):
         t = np.asarray(m.fk(rng.uniform(lo, hi))).copy()
         t[:3, 3] *= 5.0
@@ -113,7 +119,7 @@ def test_returns_every_solution_on_the_fast_path(arm: str, native: bool, tmp_pat
     assert m.SOLVER_NAME == "ikgeo.general_6r"
     record = []
     fast_poses = 0
-    for pid, t in _poses(m):
+    for pid, t in _poses(m, arm):
         fast = fast_solve(m._KB, t, DEFAULT_TOLERANCE_POLICY.subproblem_numerical) is not None
         got = [np.asarray(s.q) for s in m.solve(t, respect_limits=False, native=native)]
         want = _oracle(m, t)
@@ -141,11 +147,12 @@ def test_returns_every_solution_on_the_fast_path(arm: str, native: bool, tmp_pat
     (tmp_path / f"{arm}_{'native' if native else 'python'}.json").write_text(
         json.dumps(record, indent=1)
     )
-    # UFCA is the path for every regular target: most poses must take it.
-    reachable = [r for r in record if not str(r["pose"]).startswith("unreachable")]
-    assert fast_poses >= len(reachable) * 3 // 4, (
-        f"{arm}: only {fast_poses}/{len(reachable)} on the fast path"
-    )
+    # UFCA is the path for a target away from singular configurations: nearly
+    # every uniform target must take it.
+    uniform = [r for r in record if str(r["pose"]).startswith("uniform")]
+    taken = sum(bool(r["fast_path"]) for r in uniform)
+    assert taken >= len(uniform) - 1, f"{arm}: only {taken}/{len(uniform)} uniform on UFCA"
+    assert fast_poses > 0
 
 
 @pytest.mark.parametrize("arm", ["jaco2_ik", "fanuc_crx10ia_ik"])
@@ -158,7 +165,7 @@ def test_concurrent_native_solves_match_serial(arm: str) -> None:
     # a pre-existing defect, #740.)
     targets = [
         t
-        for _, t in _poses(m)
+        for _, t in _poses(m, arm)
         if fast_solve(m._KB, t, DEFAULT_TOLERANCE_POLICY.subproblem_numerical) is not None
     ] * 4
     assert len(targets) >= 4 * 20
