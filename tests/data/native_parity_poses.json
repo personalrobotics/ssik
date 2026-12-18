@@ -615,8 +615,8 @@
    "fast_pins": {
     "darwin": [],
     "linux": [
-     "near_limit/30",
-     "near_singular/1"
+     "near_limit/7",
+     "near_limit/30"
     ]
    },
    "near_singular": [
@@ -675,6 +675,7 @@
     ],
     "darwin": [],
     "linux": [
+     "forward:F",
      "reverse:F"
     ]
    }
@@ -2452,7 +2453,9 @@
   "piper_ik": {
    "fast_pins": {
     "darwin": [],
-    "linux": []
+    "linux": [
+     "near_singular/19"
+    ]
    },
    "near_singular": [
     [-1.832390002868439, 2.7950220204212637, -1.1126250000000002, -0.20533208107373202, 0.0, -0.4090653449789747],
@@ -2509,7 +2512,9 @@
      "reverse:F"
     ],
     "darwin": [],
-    "linux": []
+    "linux": [
+     "reverse:F"
+    ]
    },
    "pinned": [
     {
@@ -2936,16 +2941,15 @@
     [-1.2771734815773685, -1.8347238133168802, 8.707479098946995e-05, 1.9834925353801585, 0.00018448717072078, 1.1935540695036462]
    ],
    "cells": {
-    "darwin": [],
-    "linux": [
+    "ci": [
      "forward:F"
-    ]
+    ],
+    "darwin": [],
+    "linux": []
    },
    "fast_pins": {
     "darwin": [],
-    "linux": [
-     "near_singular/5"
-    ]
+    "linux": []
    }
   },
   "rm75_ik": {
@@ -4389,7 +4393,9 @@
   "ur7e_ik": {
    "fast_pins": {
     "darwin": [],
-    "linux": []
+    "linux": [
+     "near_singular/7"
+    ]
    },
    "near_singular": [
     [-0.5235987755982991, -3.1673816053946835, 1.9771199158276667, -6.12507234609606, 6.283185307179586, -4.145064305654982],
@@ -4446,7 +4452,9 @@
      "forward:E"
     ],
     "darwin": [],
-    "linux": []
+    "linux": [
+     "forward:E"
+    ]
    }
   },
   "viperx300s_ik": {
