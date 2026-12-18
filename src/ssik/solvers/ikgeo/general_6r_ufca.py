@@ -23,9 +23,9 @@ from numpy.typing import NDArray
 from ssik._kinbody import KinBody
 from ssik._vendor.ufca_ik import UfcaIK
 from ssik.core.solution import Solution
-from ssik.kinematics.poe_fk import poe_forward_kinematics
+from ssik.refinement import kinbody_fk_jacobian_batch
 
-__all__ = ["axis_frame", "fast_solve", "ufca_chain"]
+__all__ = ["SIGMA_MIN", "axis_frame", "fast_solve", "ufca_chain"]
 
 
 def axis_frame(axis: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -70,22 +70,37 @@ def _cached_solver(kb: KinBody) -> UfcaIK:
     return ik
 
 
+# UFCA's answer is taken only if every returned solution's spatial Jacobian has
+# its smallest singular value at least this (#738). Near a singular
+# configuration UFCA can report a target as regular yet miss roots: on the
+# parity gate's 4,705 poses of the 15 general_6r arms, every regular target
+# where it missed a genuine RR root returned a solution with sigma_min below
+# 9e-5, or returned none. 1e-3 keeps 99% of uniform targets on UFCA.
+SIGMA_MIN = 1e-3
+
+
 def fast_solve(kb: KinBody, T_target: NDArray[np.float64], fk_atol: float) -> list[Solution] | None:
     """Every isolated solution of a regular target, or ``None`` to solve it with RR.
 
-    ``None`` too when a returned solution misses ``fk_atol`` on ``kb``, which a
-    caller tightening the FK gate below UFCA's 1e-12 pose residual can cause.
+    ``None`` also when UFCA returns no solution, when a returned solution has a
+    Jacobian smallest singular value below :data:`SIGMA_MIN` (the target is
+    near a singular configuration, where UFCA can miss roots), or when one
+    misses ``fk_atol`` on ``kb``, which a caller tightening the FK gate below
+    UFCA's 1e-12 pose residual can cause.
     """
     t = np.asarray(T_target, dtype=np.float64)
     ik = _cached_solver(kb)
     info: dict[str, object] = {}
-    qs = ik.ik_frozen(t, info)  # type: ignore[no-untyped-call]
-    if not info["regular"]:
+    qs = np.asarray(ik.ik_frozen(t, info), dtype=np.float64)  # type: ignore[no-untyped-call]
+    if not info["regular"] or len(qs) == 0:
+        return None
+    fk, jac = kinbody_fk_jacobian_batch(kb, qs)
+    # sigma_min^2 as the smallest eigenvalue of J^T J, as the C++ port computes it.
+    if not np.min(np.linalg.eigvalsh(np.swapaxes(jac, 1, 2) @ jac)) >= SIGMA_MIN**2:
         return None
     out = []
-    for q in qs:
-        q = np.asarray(q, dtype=np.float64)
-        res = float(np.linalg.norm(poe_forward_kinematics(kb, q) - t))
+    for q, f in zip(qs, fk, strict=True):
+        res = float(np.linalg.norm(f - t))
         if res > fk_atol:
             return None
         out.append(Solution(q=q, fk_residual=res))

@@ -24,6 +24,7 @@
 
 #include "ssik_cpp/fk.hpp"
 #include "ssik_cpp/ik_types.hpp"
+#include "ssik_cpp/newton.hpp"
 #include "ssik_cpp/third_party/ufca_ik.hpp"
 
 namespace ssik {
@@ -79,8 +80,15 @@ inline UfcaArm make_ufca_arm(const JointConsts<6>& c) {
   return arm;
 }
 
+// UFCA's answer is taken only if every returned solution's spatial Jacobian has
+// its smallest singular value at least this (#738); mirrors
+// general_6r_ufca.SIGMA_MIN, whose comment gives the measurement behind it.
+inline constexpr double kUfcaSigmaMin = 1e-3;
+
 // Every isolated solution of a regular target, or nullopt to solve it with the
-// Raghavan-Roth core: a degenerate target, or a solution missing fk_atol on `c`.
+// Raghavan-Roth core: a degenerate target, no solution, a solution within
+// kUfcaSigmaMin of singular (where UFCA can miss roots), or a solution
+// missing fk_atol on `c`.
 inline std::optional<std::vector<Solution<6>>> ufca_fast_solve(const UfcaArm& arm,
                                                                const JointConsts<6>& c,
                                                                const Pose& T, double fk_atol) {
@@ -90,12 +98,20 @@ inline std::optional<std::vector<Solution<6>>> ufca_fast_solve(const UfcaArm& ar
   double q[32 * 6];
   int info[7] = {0, 0, 0, 0, 0, 0, 0};
   const int n = ufca::solve_frozen(*arm.robot, arm.triple, t, q, info);
-  if (info[0] == 0) return std::nullopt;
+  if (info[0] == 0 || n == 0) return std::nullopt;
   std::vector<Solution<6>> out;
   out.reserve(n);
   for (int i = 0; i < n; ++i) {
     Solution<6> s;
     for (int j = 0; j < 6; ++j) s.q[j] = q[i * 6 + j];
+    // sigma_min^2 as the smallest eigenvalue of J^T J: cheaper than an SVD, and
+    // squaring loses nothing at a threshold this far above round-off.
+    const Eigen::Matrix<double, 6, 6> jac = spatial_jacobian<6>(c, s.q);
+    const Eigen::Matrix<double, 6, 6> jtj = jac.transpose() * jac;
+    const double lam = Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>>(
+                           jtj, Eigen::EigenvaluesOnly)
+                           .eigenvalues()(0);
+    if (!(lam >= kUfcaSigmaMin * kUfcaSigmaMin)) return std::nullopt;
     s.fk_residual = (fk<6>(c, s.q) - T).norm();
     if (!(s.fk_residual <= fk_atol)) return std::nullopt;
     out.push_back(s);
