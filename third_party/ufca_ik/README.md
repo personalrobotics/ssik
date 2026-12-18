@@ -21,7 +21,7 @@ edits in its header:
 
 The copies are generated, not edited by hand. The pinned upstream files are
 committed under [`upstream/`](upstream/). `scripts/vendor_ufca.py` checks each
-one against its SHA-256 and applies the edits. `tests/test_vendor_ufca.py`
+one against its SHA-256 and applies the edits. `tests/test_vendored.py`
 fails if either copy differs from the script's output:
 
 ```bash

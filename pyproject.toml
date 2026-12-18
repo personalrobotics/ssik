@@ -7,7 +7,7 @@ name = "ssik"
 description = "Analytical inverse kinematics for 6R and 7R revolute arms. Returns every IK branch at machine precision."
 readme = "README.md"
 license = "BSD-3-Clause"
-license-files = ["LICENSE", "third_party/ufca_ik/LICENSE"]
+license-files = ["LICENSE", "third_party/ufca_ik/LICENSE", "third_party/eigen_real_qz/COPYING.MPL2"]
 requires-python = ">=3.10"
 authors = [{ name = "Siddhartha Srinivasa" }]
 keywords = ["robotics", "inverse-kinematics", "ik-geo", "kinematics"]
@@ -157,6 +157,7 @@ include = [
     "cpp/cmake",
     "LICENSE",
     "third_party/ufca_ik/LICENSE",
+    "third_party/eigen_real_qz/COPYING.MPL2",
     "README.md",
     "pyproject.toml",
 ]

@@ -26,6 +26,7 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
+#include "ssik_cpp/third_party/eigen_real_qz.hpp"
 #include "ssik_cpp/dedup.hpp"
 #include "ssik_cpp/finalize.hpp"
 #include "ssik_cpp/newton.hpp"   // lm_refine
@@ -372,7 +373,8 @@ inline std::vector<double> solve_pencil_eigenvalues(const Mat9x7& f, const Mat6x
     // 1x1 gives real S(i,i)/T(i,i); a 2x2 gives the roots of det(S_b - x T_b)=0.
     Eigen::MatrixXd A, B;
     build_frobenius(s_eq, A, B);
-    Eigen::RealQZ<Eigen::MatrixXd> qz(nd);
+    // ssik's deterministic QZ (#740): Eigen's draws shifts from std::rand().
+    eigen_qz::RealQZ<Eigen::MatrixXd> qz(nd);
     qz.setMaxIterations(400 * nd);
     qz.compute(A, B, /*computeQZ=*/false);
     const Eigen::MatrixXd& S = qz.matrixS();

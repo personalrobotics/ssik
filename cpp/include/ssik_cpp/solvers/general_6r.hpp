@@ -40,6 +40,7 @@
 #include "ssik_cpp/continuum.hpp"
 #include "ssik_cpp/newton.hpp"  // lm_refine (force_refine path)
 #include "ssik_cpp/polish.hpp"
+#include "ssik_cpp/qz.hpp"
 #include "ssik_cpp/rescue.hpp"
 
 namespace ssik {
@@ -244,12 +245,13 @@ inline void shift_split_one(const NullBasis& n_basis, const int (&lo)[R], const 
   const Eigen::MatrixXd u = span.matrixU().leftCols(k);
   const Eigen::MatrixXd low_k = u.transpose() * low, high_k = u.transpose() * high;
 
-  Eigen::GeneralizedEigenSolver<Eigen::MatrixXd> ges;
-  ges.compute(high_k, low_k, /*computeEigenvectors=*/false);
-  if (ges.info() != Eigen::Success) return;
+  // ssik's deterministic QZ (qz.hpp, #740), with GeneralizedEigenSolver's
+  // default iteration cap.
+  const QzEigenvalues ges = qz_eigenvalues(Eigen::MatrixXd(high_k), Eigen::MatrixXd(low_k), 400);
+  if (!ges.ok) return;
   for (int i = 0; i < k; ++i) {
-    const std::complex<double> alpha = ges.alphas()(i);
-    const double beta = ges.betas()(i);
+    const std::complex<double> alpha = ges.alphas[i];
+    const double beta = ges.betas[i];
     const double scale = std::hypot(std::abs(alpha), std::abs(beta));
     if (!(scale > 0.0) || !std::isfinite(scale)) continue;  // singular pencil's indeterminate pair
     const std::complex<double> a = alpha / scale;
@@ -326,36 +328,35 @@ inline void solve_x2_roots(const Mat12& a_mat, const Mat12& b_mat, const Mat12& 
   m2.block<12, 12>(12, 0) = -a_mat;
   m2.block<12, 12>(12, 12) = -b_mat;
 
-  // det(M1 - x*M2) = 0. GeneralizedEigenSolver on (M1, M2): eigenvalue = x.
-  Eigen::GeneralizedEigenSolver<Eigen::MatrixXd> ges;
+  // det(M1 - x*M2) = 0: the generalized eigenvalues of (M1, M2) are the x, by
+  // ssik's deterministic QZ (qz.hpp; Eigen's draws shifts from std::rand(), #740).
   // RealQZ's default cap is 400 iterations without a deflation. A pencil that
   // is numerically singular (det M(x) ~ 0 for every x, as JACO 2 gives under
   // linearity 0 or 2) can exhaust it on the rounding-level indeterminate
   // eigenvalues before the regular ones deflate; Eigen 3.5 does on #599's
   // pose, 3.4 does not. Same generous budget the Husty-Pfurner QZ uses.
-  ges.setMaxIterations(400 * 24);
-  ges.compute(Eigen::MatrixXd(m1), Eigen::MatrixXd(m2), /*computeEigenvectors=*/false);
+  const QzEigenvalues ges = qz_eigenvalues(Eigen::MatrixXd(m1), Eigen::MatrixXd(m2), 400 * 24);
   // A QZ that still fails leaves alphas/betas unsized, so reading them indexes
   // past an empty buffer (#599's segfault). No converged Schur form means no
   // eigenvalues to trust: report no roots, which the FK-certified caller
   // treats like any other pose with nothing found (rescue, then empty).
-  if (ges.info() != Eigen::Success) return;
-  const auto alphas = ges.alphas();
-  const auto betas = ges.betas();
+  if (!ges.ok) return;
+  const auto& alphas = ges.alphas;
+  const auto& betas = ges.betas;
 
   std::vector<RootSvd> accepted;
   auto accept = [&](double x, const Mat12& m) {
     Eigen::JacobiSVD<Mat12> svd(m, Eigen::ComputeFullV);
     accepted.push_back(RootSvd{x, svd.singularValues(), svd.matrixV()});
   };
-  for (Eigen::Index i = 0; i < alphas.size(); ++i) {
+  for (std::size_t i = 0; i < alphas.size(); ++i) {
     // Work the pair (alpha, beta) projectively rather than forming alpha/beta
     // straight away (#571). beta == 0 is a QZ eigenvalue at infinity, which in
     // this coordinate is x = tan(q/2) -> infinity, i.e. the joint at exactly
     // pi: a real root of the pencil, not a failure. Normalising the pair puts
     // the "is beta zero" test on a scale-free footing.
-    const std::complex<double> alpha = alphas(i);
-    const double beta = betas(i);
+    const std::complex<double> alpha = alphas[i];
+    const double beta = betas[i];
     const double pair_norm = std::hypot(std::abs(alpha), std::abs(beta));
     if (!(pair_norm > 0.0) || !std::isfinite(pair_norm)) continue;  // degenerate pencil row
     const std::complex<double> a_n = alpha / pair_norm;
