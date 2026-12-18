@@ -2,7 +2,7 @@
   "_note": "Relative solve-time baseline for the perf-regression gate (tests/test_perf_regression.py, #436). ratios[arm] = solve_ms(arm) / solve_ms(reference). Regenerate with scripts/regen_perf_baseline.py on the reference machine.",
   "reference": "ur5_ik",
   "ratios": {
-    "big_yam_ik": 3.835,
+    "big_yam_ik": 3.77,
     "cr5_ik": 0.991,
     "eco62_ik": 0.828,
     "eco63_ik": 0.888,
@@ -78,10 +78,10 @@
     "widowx250s_ik": 0.832,
     "xarm6_ik": 4.15,
     "xarm7_ik": 20.976,
-    "xmatecr7_ik": 3.342,
+    "xmatecr7_ik": 6.548,
     "xmatepro7_ik": 12.248,
     "xmatesr3_ik": 4.613,
-    "yam_ik": 4.041,
+    "yam_ik": 3.828,
     "yumi_left_ik": 155.923,
     "yumi_right_ik": 126.743,
     "z1_ik": 0.664

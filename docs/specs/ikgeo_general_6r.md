@@ -29,17 +29,37 @@ UFCA can report a target as regular and still miss roots. On the
 native-parity gate's 4,705 poses of the 15 arms, every such miss came with a
 returned solution whose σ_min was below 9e-5, or with no solution returned.
 At 1e-3 the guard keeps 99% of uniform targets on UFCA (2,969 of 3,000).
+`scripts/survey_ufca_guard.py` reproduces this survey; rerun it after any
+UFCA update.
 
 Both backends run vendored copies of upstream 0.2.2
 (`third_party/ufca_ik/README.md`): the Python one in
 `ssik.solvers.ikgeo.general_6r_ufca`, the C++ one in
 `ssik_cpp/solvers/general_6r_ufca.hpp`. Both take the arm as
 `T = B Rz(q1) F1 … Rz(q6) F6`, built from the POE joint constants with the
-same `axis_frame`. Upstream chooses the retained-joint set it tries first by
-counting passes and failures across solves. The vendored copies fix that set
-once per arm, from upstream's three fixed `settle` targets, so a solve depends
-only on the arm and the target, and one native arm is safe to share across
-threads.
+same `axis_frame`.
+
+**Fixed retained-joint choice.** Upstream chooses the retained-joint set it
+tries first by counting passes and failures across solves. The vendored copies
+fix it once per arm instead: over 16 fixed targets of the arm, they choose the
+set whose 16 × 16 problem passes its rank test most often, taking the first in
+upstream's cost order on a tie. A solve then depends only on the arm and the
+target, and one native arm is safe to share across threads. Each backend runs
+the rank test with its own numerics, so on an arm where several sets pass
+almost equally often the two can fix different sets. That changes cost, never
+the solutions taken.
+
+`scripts/bench_ufca_triple.py` measures the fixed choice against upstream's
+adaptive one on the same build. On uniform and trajectory targets the fixed
+choice matches or beats adaptive on all 15 arms. On hard near-limit and
+near-singular targets, adaptive takes the slower 24 × 24 fallback less often:
+the CRX-30iA near-limit median is 77 µs fixed against 45 µs adaptive. Most of
+those targets go to Raghavan-Roth under the guard anyway.
+
+Where the two choices return different solution counts, at 10 hard targets
+across the arms, both miss roots: the fixed choice at 5 targets, adaptive at 4.
+The guard sends all 10 to Raghavan-Roth. Adaptive selection would also make
+which roots go missing depend on the order of earlier calls.
 
 The jointlock 7R sweep and the fallback of
 `ikgeo.spherical_two_parallel_polished` call RR directly

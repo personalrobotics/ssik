@@ -9,10 +9,13 @@
 //   - the C interface (ufcaik_*), the batch/bench entry points and their
 //   -   <thread>/<chrono> includes are removed; the profiling switches
 //   -   g_stage/g_fast/g_path/g_kept are constexpr at their defaults;
-//   - the pass/fail counts are plain ints (counted by settle() only), and
-//   -   init()/choose_triple()/solve_frozen() at the end replace ufcaik_init and
-//   -   ufcaik_solve: ssik fixes the tried triple once per arm, so a solve
-//   -   never writes the robot and depends on nothing but the arm and target.
+//   - the pass/fail counts are plain ints, and init()/choose_triple()/
+//   -   solve_frozen() at the end replace ufcaik_init and ufcaik_solve: ssik
+//   -   fixes the tried triple once per arm (choose_triple), so a solve never
+//   -   writes the robot and depends on nothing but the arm and the target.
+//   -   choose_triple replaces the adaptive counts with one deterministic
+//   -   choice: of 16 fixed targets of the arm, the triple whose 16 x 16
+//   -   problem passes its rank test most often (#738 measures both).
 //
 // MIT License
 //
@@ -925,11 +928,34 @@ inline void init(Robot& rb, const double* B, const double* Fs) {
     set_links(rb, B, Fs);
 }
 
-// The kept triple whose 16 x 16 problem every solve of this arm tries first (-1: none, the 24 x 24 path at once): the
-// choice of ufcaik_settle, made once from its three fixed targets, after which the counts are never written again.
+// The kept triple whose 16 x 16 problem every solve of this arm tries first (-1: none, the 24 x 24 path at once), fixed
+// once per arm in place of the adaptive counts: of 16 fixed targets of the arm (random joint angles from the xorshift
+// generator of settle()), the triple whose 16 x 16 problem passes its rank test most often, the first in KORDER (the cost
+// order) among equals, and -1 if none passes on more than half of them. The counts stay zero, so the 24 x 24 fallback
+// tries the triples in KORDER. Mirrored by UfcaIK.freeze() in the Python copy, whose rank test runs in NumPy: on an arm
+// whose triples pass nearly equally often, the two copies can fix different triples, which changes cost, never solutions.
 inline int choose_triple(Robot& rb) {
-    settle(rb);
-    return first_set(rb);
+    constexpr int kTargets = 16;
+    unsigned long long st = 0x9E3779B97F4A7C15ULL;
+    auto rnd = [&]() { st ^= st << 13; st ^= st >> 7; st ^= st << 17; return (double)(st >> 11) / 9007199254740992.0 * 2 - 1; };
+    double Ts[kTargets][16];
+    for (int t = 0; t < kTargets; t++) {
+        double M[16], tmp[16]; std::memcpy(M, rb.B, sizeof M);
+        for (int j = 0; j < 6; j++) { double a = PI * rnd(); rz_left(std::cos(a), std::sin(a), rb.F[j], tmp); mul44(M, tmp, M); }
+        std::memcpy(Ts[t], M, sizeof M);
+    }
+    int best = -1, best_pass = kTargets / 2;
+    for (int i = 0; i < 6; i++) {
+        const int k = KORDER[i]; int pass = 0;
+        for (int t = 0; t < kTargets; t++) {
+            Work wk; Chain ch; double th4[24]; bool regular = false;
+            make_chain(rb, k, Ts[t], ch); equations(rb, ch, wk); roots_q4_16(rb, wk, th4, &regular);
+            pass += regular;
+        }
+        if (pass > best_pass) { best = k; best_pass = pass; }
+        if (pass == kTargets) break;                                           // a later triple can only tie, and ties go first
+    }
+    return best;
 }
 
 // ufcaik_solve with the triple fixed: the counts of the robot are read, never written (they go to a scratch tally), so
