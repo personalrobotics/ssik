@@ -7,6 +7,42 @@ coverage gap (JACO 2 classical, Agilex Piper, custom non-Pieper 6R; via
 grid-search `gen_six_dof` as the production tier-2 path; the grid version is
 retained, vectorized and renamed `gen_six_dof_oracle`, as the cross-check.
 
+## UFCA first, Raghavan-Roth for a degenerate target (#738)
+
+A `general_6r` arm solves a target with UFCA (Wan and Harada,
+[arXiv:2612.20644](https://arxiv.org/abs/2612.20644)). UFCA computes every
+isolated solution from one real 16 × 16 eigenvalue problem, or a 24 × 24
+fallback, and polishes each solution to a pose residual below 1e-12. It
+reports a target as degenerate when it has a continuum of solutions, an
+angle that is undetermined at a root, or a singular Jacobian at a solution.
+
+- **Regular target:** UFCA's solutions are the solution set. They pass
+  through the same limit, rescue, seed and winding steps as RR candidates do.
+- **Degenerate target:** the Raghavan-Roth pipeline below solves it
+  unchanged, including the continuum slide. So does a target where a UFCA
+  solution misses the caller's FK gate (`policy.subproblem_numerical`).
+
+Both backends run vendored copies of upstream 0.2.2
+(`third_party/ufca_ik/README.md`): the Python one in
+`ssik.solvers.ikgeo.general_6r_ufca`, the C++ one in
+`ssik_cpp/solvers/general_6r_ufca.hpp`. Both take the arm as
+`T = B Rz(q1) F1 … Rz(q6) F6`, built from the POE joint constants with the
+same `axis_frame`. Upstream chooses the retained-joint set it tries first by
+counting passes and failures across solves. The vendored copies fix that set
+once per arm, from upstream's three fixed `settle` targets, so a solve depends
+only on the arm and the target, and one native arm is safe to share across
+threads.
+
+The jointlock 7R sweep and the fallback of
+`ikgeo.spherical_two_parallel_polished` call RR directly
+(`general_6r.solve(..., ufca=False)`). #738 leaves their results unchanged.
+
+`tests/test_general_6r_ufca.py` is the end-to-end check, on both backends and
+all 15 `general_6r` arms. Wherever UFCA answers, the shipped `solve()` returns
+every root that RR finds with a tight or a default policy, closes FK to 1e-10,
+and returns no root twice. Concurrent native solves return the same bytes as
+serial ones.
+
 ## Algorithm — clean-room from Tsai 1999 App. C + Manocha-Canny 1994
 
 References (open-access PDFs cached in `/tmp/rrk/`):

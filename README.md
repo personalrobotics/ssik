@@ -766,7 +766,7 @@ By default `solve()` already runs `wrap_to_limits` + `respect_limits` (and, when
 
 ### Native (C++) backend — the default
 
-Every one of the <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms runs a bundled C++ implementation of the full `solve()` contract **by default** — typically **2–100× faster** than the pure-Python path (median ~19×; see [`docs/native_benchmark.md`](docs/native_benchmark.md) for the full per-arm table). Nothing to opt into:
+Every one of the <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms runs a bundled C++ implementation of the full `solve()` contract **by default** — typically **2–100× faster** than the pure-Python path (median ~26×; see [`docs/native_benchmark.md`](docs/native_benchmark.md) for the full per-arm table). Nothing to opt into:
 
 ```python
 sols = ur5_ik.solve(T_target)                                # native by default
@@ -880,9 +880,9 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
-| JACO 2 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 350 ± 10 µs / FK 3e-9 / 2-12 sols |
+| JACO 2 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 70 ± 0 µs / FK 3e-15 / 2-12 sols |
 | Gen3 (**approximate-SRS 7R**, 12 mm offset) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 2.26 ± 1.15 ms / FK 1e-12 / 14-95 sols |
-| Gen3 Lite (**non-Pieper 6R**) | **refuses** ("Intersection point can't be calculated for two parallel axes") | 350 ± 10 µs / FK 7e-9 / 1-12 sols |
+| Gen3 Lite (**non-Pieper 6R**) | **refuses** ("Intersection point can't be calculated for two parallel axes") | 70 ± 0 µs / FK 3e-15 / 2-12 sols |
 | JACO j2s6s300 (Pieper 6R, spherical wrist) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 10 ± 0 µs / FK 6e-8 / 6-8 sols |
 | JACO j2s7s300 (**approximate-SRS 7R**, 1.6 mm offset) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 2.68 ± 0.16 ms / FK 1e-12 / 18-80 sols |
 
@@ -916,7 +916,7 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 | Arm (class) | EAIK | ssik |
 |---|---|---|
 | xArm7 (**approx spherical-shoulder 7R**) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 360 ± 10 µs / FK 1e-10 / 82-108 sols |
-| xArm6 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 450 ± 10 µs / FK 4e-9 / 8-16 sols |
+| xArm6 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 60 ± 0 µs / FK 2e-15 / 8-16 sols |
 
 </details>
 
@@ -962,13 +962,13 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
-| CRX-3iA (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 370 ± 0 µs / FK 2e-9 / 8-12 sols |
-| CRX-5iA (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 380 ± 0 µs / FK 4e-8 / 8-12 sols |
-| CRX-10iA (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 370 ± 0 µs / FK 2e-9 / 8-12 sols |
-| CRX-10iA/LP (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 380 ± 0 µs / FK 1e-9 / 4-12 sols |
-| CRX-20iA/L (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 370 ± 0 µs / FK 1e-9 / 4-12 sols |
-| CRX-30iA (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 380 ± 0 µs / FK 4e-7 / 8-12 sols |
-| CRX-10iA/L (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 380 ± 0 µs / FK 3e-9 / 4-12 sols |
+| CRX-3iA (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 60 ± 0 µs / FK 2e-15 / 8-12 sols |
+| CRX-5iA (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 60 ± 0 µs / FK 2e-15 / 8-12 sols |
+| CRX-10iA (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 60 ± 0 µs / FK 2e-15 / 8-12 sols |
+| CRX-10iA/LP (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 80 ± 20 µs / FK 2e-15 / 4-12 sols |
+| CRX-20iA/L (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 110 ± 70 µs / FK 3e-15 / 4-12 sols |
+| CRX-30iA (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 60 ± 0 µs / FK 2e-15 / 8-12 sols |
+| CRX-10iA/L (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 60 ± 0 µs / FK 2e-15 / 4-12 sols |
 | M-710iC (Pieper 6R, spherical wrist) | 4 ± 0 µs / FK 8e-12 / 4-8 sols | 10 ± 0 µs / FK 9e-9 / 4-8 sols |
 | LR Mate 200iD (Pieper 6R, spherical wrist) | 4 ± 0 µs / FK 4e-12 / 8 sols | 10 ± 0 µs / FK 3e-9 / 8 sols |
 | R-2000iC/210L (Pieper 6R, spherical wrist) | 4 ± 0 µs / FK 8e-12 / 4-8 sols | 10 ± 0 µs / FK 3e-9 / 4-8 sols |
@@ -980,8 +980,8 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
-| YAM (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 460 ± 30 µs / FK 8e-7 / 8 sols |
-| big_yam (**non-Pieper 6R**) | **refuses** ("Intersection point can't be calculated for two parallel axes") | 400 ± 0 µs / FK 2e-8 / 8 sols |
+| YAM (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 70 ± 0 µs / FK 3e-15 / 8 sols |
+| big_yam (**non-Pieper 6R**) | **refuses** ("Intersection point can't be calculated for two parallel axes") | 80 ± 0 µs / FK 4e-15 / 8 sols |
 
 </details>
 
@@ -1035,7 +1035,7 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 | Arm (class) | EAIK | ssik |
 |---|---|---|
 | GP8 (Pieper 6R, spherical wrist) | 4 ± 0 µs / FK 8e-12 / 8 sols | 10 ± 0 µs / FK 9e-9 / 8 sols |
-| HC10 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 410 ± 10 µs / FK 2e-8 / 4-16 sols |
+| HC10 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 70 ± 0 µs / FK 2e-15 / 4-16 sols |
 
 </details>
 
@@ -1131,8 +1131,8 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](scripts/re
 | Arm (class) | EAIK | ssik |
 |---|---|---|
 | xMate Pro7 (SRS 7R) | **refuses** ("Currently, only 1-6R robots are solvable with EAIK") | 230 ± 10 µs / FK 1e-12 / 128 sols |
-| xMate CR7 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 400 ± 10 µs / FK 8e-9 / 4-12 sols |
-| xMate SR3 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 340 ± 10 µs / FK 2e-9 / 2-12 sols |
+| xMate CR7 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 80 ± 10 µs / FK 3e-15 / 4-12 sols |
+| xMate SR3 (**non-Pieper 6R**) | **refuses** ("6R-Unknown Kinematic Class") | 70 ± 0 µs / FK 3e-15 / 2-12 sols |
 
 </details>
 
@@ -1202,7 +1202,7 @@ flowchart TD
     WM -->|yes| B1["ikgeo.spherical_*<br/>shoulder specialisation picks the variant<br/>Puma · Fanuc · IRB120 · xArm6"]:::cf
     WM -->|no| NW{"within 1e-4 m?<br/>e.g. π/2 written 1.5708"}
     NW -->|yes| B5["ikgeo.spherical_two_parallel_polished<br/>closed form on the idealized wrist + polish<br/>RM65 · M1013 · PiPER"]:::cf
-    NW -->|no| B4["ikgeo.general_6r<br/>Raghavan–Roth + AE-3<br/>JACO 2 · FANUC CRX"]:::rr
+    NW -->|no| B4["ikgeo.general_6r<br/>UFCA · Raghavan–Roth + AE-3 if degenerate<br/>JACO 2 · FANUC CRX"]:::rr
 
     classDef cf fill:#d3f9d8,stroke:#2f9e44,color:#0b2e13;
     classDef rr fill:#dbe4ff,stroke:#4263eb,color:#0b1a40;
@@ -1263,6 +1263,7 @@ ssik sits within a long line of analytical, algebraic, geometric, and numerical 
 - [**EAIK**](https://github.com/OstermD/EAIK) (Ostermeier, Külz, Althoff): automatically recognizes supported kinematic structure and builds analytical IK via subproblem decomposition. Its current implementation covers a set of nonredundant families and handles redundant chains by locking a joint when the resulting subchain is supported. Directly benchmarked above on the supplied fixtures.
 - [**IKFast**](http://openrave.org/docs/latest_stable/openravepy/ikfast/) (Diankov/OpenRAVE): the influential analytical-IK codegen system that established the offline-symbolic → deployed-numerical-artifact pattern ssik also follows. Works well on the families it was tuned for (Pieper-class 6R, spherical-wrist 7R via joint lock); its sympy pipeline fails on modern sympy for non-Pieper geometries (`mpmath.polyroots` NoConvergence, `Matrix.inv`/`det` stalls). LGPL.
 - **Raghavan–Roth / Manocha–Canny / Husty–Pfurner**: classical general-6R algebraic methods establishing that a lack of Pieper structure does not imply a lack of a finite IK method. These are part of ssik's foundation; ssik's concern is their reliable finite-precision realization on contemporary geometries.
+- [**UFCA**](https://github.com/wanweiwei07/ufca_ik) (Wan–Harada 2026): every isolated solution of any 6R manipulator from a real 16×16 eigenvalue problem, with no classification or generated code. ssik vendors it (MIT) and solves its `general_6r` arms with it, keeping Raghavan–Roth for targets UFCA reports as degenerate ([#738](https://github.com/personalrobotics/ssik/issues/738)).
 - [**MINK**](https://github.com/kevinzakka/mink) (Zakka): MuJoCo-native optimization-based numerical IK. Takes a seed, searches locally to a single configuration — applicable to any geometry and natural for control, but different semantics from enumeration. FK closure tracks the convergence tolerance (typically 1e-3–1e-6).
 - [**TRAC-IK**](https://traclabs.com/projects/trac-ik/) and [**KDL**](https://github.com/orocos/orocos_kinematics_dynamics): mature numerical IK centered on seeded, one-branch-per-solve solution finding — the right interface when one nearby solution is what you want. (`pytracik`'s arm64 wheel is currently broken; the ROS-native binding works.)
 
@@ -1270,7 +1271,7 @@ The relevant tradeoff is therefore not simply analytical versus numerical. It is
 
 ## License
 
-[BSD-3-Clause](LICENSE). The library incorporates clean-room reimplementations of algorithms from BSD-3-licensed IK-Geo (Elias–Wen 2022/2025) and from the academic publications of Raghavan–Roth (1990), Manocha–Canny (1994), Singh–Kreutz (1989), and Husty–Pfurner (2007). Algorithmic lineage is documented in module docstrings.
+[BSD-3-Clause](LICENSE). The library incorporates clean-room reimplementations of algorithms from BSD-3-licensed IK-Geo (Elias–Wen 2022/2025) and from the academic publications of Raghavan–Roth (1990), Manocha–Canny (1994), Singh–Kreutz (1989), and Husty–Pfurner (2007). It also vendors UFCA (Wan–Harada 2026, MIT), which solves the general-6R arms; see [`third_party/ufca_ik`](third_party/ufca_ik/README.md). Algorithmic lineage is documented in module docstrings.
 
 ## Citation
 

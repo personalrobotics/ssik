@@ -22,13 +22,13 @@ EAIK is ~100× faster on Pieper-class 6R (5 µs vs ssik's ~250-550 µs); that's 
 
 ## 6R non-Pieper (the EAIK gap)
 
-The arms ssik exists for: deliberate non-orthogonal twists that violate Pieper's condition. Subproblem-decomposition libraries refuse these; ssik solves them analytically via Raghavan–Roth + AE-3 leftvar selection. AE-3 picks the spectral parameter that puts pathological joints out of the linearity variable. On JACO 2 this drops `cond(m_quad)` from 3.75 × 10^16 → 127 (14 orders of magnitude).
+The arms ssik exists for: deliberate non-orthogonal twists that violate Pieper's condition. Subproblem-decomposition libraries refuse these; ssik solves a regular target with UFCA ([#738](https://github.com/personalrobotics/ssik/issues/738)), which returns every isolated solution from a real 16 × 16 eigenvalue problem, and a target UFCA reports as degenerate analytically via Raghavan–Roth + AE-3 leftvar selection. AE-3 picks the spectral parameter that puts pathological joints out of the linearity variable. On JACO 2 this drops `cond(m_quad)` from 3.75 × 10^16 → 127 (14 orders of magnitude).
 
 | Arm | Solver | Speed | Status |
 |-----|--------|:-----:|:-----:|
-| **Kinova JACO 2 (j2n6s200, 55° DH)** | `ikgeo.general_6r` (RR + AE-3) | 976 ± 39 µs / 2-12 sols | ✅ `ssik.prebuilt.jaco2_ik` |
-| **UFactory xArm6** (joint-6 y-offset breaks spherical wrist) | `ikgeo.general_6r` (RR + AE-3) | 1.06 ± 0.02 ms / 8-12 sols | ✅ `ssik.prebuilt.xarm6_ik` |
-| Custom non-Pieper 6R | `ikgeo.general_6r` | expected ~1-5 ms | use `ssik build` to compile a per-arm artifact |
+| **Kinova JACO 2 (j2n6s200, 55° DH)** | `ikgeo.general_6r` (UFCA; RR + AE-3 if degenerate) | 0.07 ms / 2-12 sols | ✅ `ssik.prebuilt.jaco2_ik` |
+| **UFactory xArm6** (joint-6 y-offset breaks spherical wrist) | `ikgeo.general_6r` (UFCA; RR + AE-3 if degenerate) | 0.06 ms / 8-16 sols | ✅ `ssik.prebuilt.xarm6_ik` |
+| Custom non-Pieper 6R | `ikgeo.general_6r` | expected ~0.05-0.1 ms native | use `ssik build` to compile a per-arm artifact |
 
 ## 6R approximately-spherical wrist (`ikgeo.spherical_two_parallel_polished`)
 
@@ -87,7 +87,7 @@ The README's EAIK comparison table reports **averaged** max FK across 100 canoni
 |-----|---|:---:|:---:|
 | UR5 | `ikgeo.three_parallel` | ~2e-8 | (already machine precision) |
 | Puma 560 | `ikgeo.spherical_two_parallel` | ~1e-13 | n/a |
-| JACO 2 | `ikgeo.general_6r` (RR + AE-3) | ~1e-5 | ~1e-10 (LM polish) |
+| JACO 2 | `ikgeo.general_6r` (UFCA; RR + AE-3 if degenerate) | ~3e-15 (UFCA); ~1e-5 at a degenerate target (RR) | ~1e-10 (LM polish) |
 | iiwa14 | `seven_r.srs` | ~3e-12 | n/a |
 | Gen3 | `seven_r.srs_polished` | ~1e-10 | n/a |
 | Franka Panda | `jointlock + reversed:spherical_two_parallel` | ~5e-6 | **~3e-10** |

@@ -12,7 +12,7 @@ ssik dispatches to one of 14 analytical solvers based on the arm's kinematic top
 | 0 — approximate SRS + LM polish | `seven_r.srs_polished` | ~13 ms full sweep | Relaxed Singh-Kreutz (small-drift arms) + batched LM polish (batched FK+Jacobian over the candidate set) to machine precision against the original URDF FK |
 | 1 — univariate search | `two_parallel`, `two_intersecting` | ~100 ms – 2 s | tan-half-angle reduction + 200-sample search + Newton polish |
 | 1 — 7R joint-lock wrapper | `jointlock.seven_r` | ~5-30 ms tier-0 inner; **~17 ms with cached-RR ([#210](https://github.com/personalrobotics/ssik/issues/210))** when artifact-built | lock one joint, dispatch inner 6R, sweep 16 lock samples; Raghavan-Roth pre-baked at codegen for non-Pieper sub-chains |
-| 2 — Raghavan–Roth + Manocha–Canny | `ikgeo.general_6r` | ~0.6-5 ms | numeric RR resultant with AE-3 leftvar selection; **production tier-2** |
+| 2 — UFCA, then Raghavan–Roth + Manocha–Canny | `ikgeo.general_6r` | ~0.05-0.1 ms native | UFCA (vendored, MIT) for a regular target; numeric RR resultant with AE-3 leftvar selection for a target UFCA reports as degenerate ([#738](https://github.com/personalrobotics/ssik/issues/738)); **production tier-2** |
 | 2 — Husty-Pfurner universal fallback | `husty_pfurner.general_6r` | ~25-200 ms | Study-quaternion algebra; perturbation path ([#176](https://github.com/personalrobotics/ssik/issues/176)) handles symmetric-DH singularities; backstops RR on ill-conditioned arms |
 
 ## Dispatch flow
@@ -48,6 +48,7 @@ ssik's solver code is clean-room from published math. Algorithmic credits (alrea
 
 - **IK-Geo** (Elias-Wen 2022, [arXiv:2211.05737](https://arxiv.org/abs/2211.05737)) — BSD-3 Rust reference. Source for the SP1-SP6 subproblem family and the spherical-class composition (`spherical_two_parallel`, `spherical_two_intersecting`, `three_parallel`, `spherical`).
 - **Raghavan–Roth 1990** + **Manocha–Canny 1994** — non-Pieper 6R via 24×24 companion matrix eigendecomposition. Foundation of `ikgeo.general_6r`.
+- **UFCA** (Wan–Harada 2026, [arXiv:2612.20644](https://arxiv.org/abs/2612.20644)) — every isolated 6R solution from a real 16×16 eigenvalue problem. Vendored (MIT, `third_party/ufca_ik/`), not clean-room: `ikgeo.general_6r` solves a regular target with it and keeps Raghavan–Roth for a degenerate one ([#738](https://github.com/personalrobotics/ssik/issues/738)).
 - **AE-3 leftvar selection** (ssik-original; [#70](https://github.com/personalrobotics/ssik/issues/70)) — pick the spectral parameter that puts pathological joints out of the linearity variable. Drops cond(m_quad) from 3.75e16 → 127 on JACO 2 (14 orders of magnitude).
 - **Singh–Kreutz 1989** — closed-form 7R for SRS-class arms. Foundation of `seven_r.srs`.
 - **Husty–Pfurner 2007** + **Capco-Manongsong** giac code (Zenodo 3157441, MIT) — universal 6R fallback via Study-quaternion algebra. Foundation of `husty_pfurner.general_6r`.
