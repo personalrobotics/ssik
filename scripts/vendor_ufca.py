@@ -1,16 +1,28 @@
-"""Regenerate ssik's vendored copy of UFCA (#738) from a pinned upstream checkout.
+"""Regenerate ssik's vendored copy of UFCA (#738) from the pinned upstream files.
 
-    git clone https://github.com/wanweiwei07/ufca_ik <dir>
-    git -C <dir> checkout <UPSTREAM_COMMIT>
-    uv run python scripts/vendor_ufca.py <dir>
+    uv run python scripts/vendor_ufca.py            # rewrite the vendored copies
+    uv run python scripts/vendor_ufca.py --check    # exit 1 if they drifted
 
-writes cpp/include/ssik_cpp/third_party/ufca_ik.hpp and src/ssik/_vendor/ufca_ik.py.
-Each is the upstream file with the mechanical edits listed in its header and
-applied below; the script refuses any upstream file whose SHA-256 is not the
-pinned one, so a version bump is a deliberate edit of the pins here. Rerunning
-it on the pinned commit reproduces the committed files byte for byte.
+The pinned upstream files are committed under third_party/ufca_ik/upstream/
+(commit UPSTREAM_COMMIT below), so this runs offline. The script writes
+cpp/include/ssik_cpp/third_party/ufca_ik.hpp and src/ssik/_vendor/ufca_ik.py:
+each is the upstream file with the mechanical edits listed in its header and
+applied below. It refuses any upstream file whose SHA-256 is not the pinned
+one, and each edit fails loudly if its upstream line is not found exactly as
+expected. tests/test_vendor_ufca.py runs ``--check``'s comparison, so the
+vendored copies cannot drift from this script's output by a hand edit.
+
+To move to a new upstream release (third_party/ufca_ik/README.md):
+
+    git clone https://github.com/wanweiwei07/ufca_ik /tmp/ufca_ik
+    git -C /tmp/ufca_ik checkout <new commit>
+    cp /tmp/ufca_ik/LICENSE third_party/ufca_ik/upstream/
+    cp /tmp/ufca_ik/ufca_ik/ufca_ik.py third_party/ufca_ik/upstream/ufca_ik/
+    cp /tmp/ufca_ik/ufca_ik/cpp/ufca_ik.cpp third_party/ufca_ik/upstream/ufca_ik/cpp/
+
+then update UPSTREAM_VERSION, UPSTREAM_COMMIT and PINS here, adapt any edit that
+no longer applies, and rerun this script.
 """
-
 # The upstream lines matched and written below are verbatim, longer than 100.
 # ruff: noqa: E501
 
@@ -30,6 +42,7 @@ PINS = {
     "LICENSE": "ff54d3fa03d2de1304d917c97984c34246f477b9e9bac0acdc85a43ab5af0cb3",
 }
 ROOT = Path(__file__).resolve().parents[1]
+UPSTREAM_DIR = ROOT / "third_party/ufca_ik/upstream"
 CPP_OUT = ROOT / "cpp/include/ssik_cpp/third_party/ufca_ik.hpp"
 PY_OUT = ROOT / "src/ssik/_vendor/ufca_ik.py"
 
@@ -71,10 +84,13 @@ CPP_EDITS = [
     "the C interface (ufcaik_*), the batch/bench entry points and their",
     "  <thread>/<chrono> includes are removed; the profiling switches",
     "  g_stage/g_fast/g_path/g_kept are constexpr at their defaults;",
-    "the pass/fail counts are plain ints (counted by settle() only), and",
-    "  init()/choose_triple()/solve_frozen() at the end replace ufcaik_init and",
-    "  ufcaik_solve: ssik fixes the tried triple once per arm, so a solve",
-    "  never writes the robot and depends on nothing but the arm and target.",
+    "the pass/fail counts are plain ints, and init()/choose_triple()/",
+    "  solve_frozen() at the end replace ufcaik_init and ufcaik_solve: ssik",
+    "  fixes the tried triple once per arm (choose_triple), so a solve never",
+    "  writes the robot and depends on nothing but the arm and the target.",
+    "  choose_triple replaces the adaptive counts with one deterministic",
+    "  choice: of 16 fixed targets of the arm, the triple whose 16 x 16",
+    "  problem passes its rank test most often (#738 measures both).",
 ]
 
 CPP_TAIL = """
@@ -96,11 +112,34 @@ inline void init(Robot& rb, const double* B, const double* Fs) {
     set_links(rb, B, Fs);
 }
 
-// The kept triple whose 16 x 16 problem every solve of this arm tries first (-1: none, the 24 x 24 path at once): the
-// choice of ufcaik_settle, made once from its three fixed targets, after which the counts are never written again.
+// The kept triple whose 16 x 16 problem every solve of this arm tries first (-1: none, the 24 x 24 path at once), fixed
+// once per arm in place of the adaptive counts: of 16 fixed targets of the arm (random joint angles from the xorshift
+// generator of settle()), the triple whose 16 x 16 problem passes its rank test most often, the first in KORDER (the cost
+// order) among equals, and -1 if none passes on more than half of them. The counts stay zero, so the 24 x 24 fallback
+// tries the triples in KORDER. Mirrored by UfcaIK.freeze() in the Python copy, whose rank test runs in NumPy: on an arm
+// whose triples pass nearly equally often, the two copies can fix different triples, which changes cost, never solutions.
 inline int choose_triple(Robot& rb) {
-    settle(rb);
-    return first_set(rb);
+    constexpr int kTargets = 16;
+    unsigned long long st = 0x9E3779B97F4A7C15ULL;
+    auto rnd = [&]() { st ^= st << 13; st ^= st >> 7; st ^= st << 17; return (double)(st >> 11) / 9007199254740992.0 * 2 - 1; };
+    double Ts[kTargets][16];
+    for (int t = 0; t < kTargets; t++) {
+        double M[16], tmp[16]; std::memcpy(M, rb.B, sizeof M);
+        for (int j = 0; j < 6; j++) { double a = PI * rnd(); rz_left(std::cos(a), std::sin(a), rb.F[j], tmp); mul44(M, tmp, M); }
+        std::memcpy(Ts[t], M, sizeof M);
+    }
+    int best = -1, best_pass = kTargets / 2;
+    for (int i = 0; i < 6; i++) {
+        const int k = KORDER[i]; int pass = 0;
+        for (int t = 0; t < kTargets; t++) {
+            Work wk; Chain ch; double th4[24]; bool regular = false;
+            make_chain(rb, k, Ts[t], ch); equations(rb, ch, wk); roots_q4_16(rb, wk, th4, &regular);
+            pass += regular;
+        }
+        if (pass > best_pass) { best = k; best_pass = pass; }
+        if (pass == kTargets) break;                                           // a later triple can only tie, and ties go first
+    }
+    return best;
 }
 
 // ufcaik_solve with the triple fixed: the counts of the robot are read, never written (they go to a scratch tally), so
@@ -152,21 +191,15 @@ def vendor_cpp(src: Path, license_text: str) -> str:
 
 
 PY_EDITS = [
-    "settle() draws its three targets from the xorshift generator of the",
-    "  C++ settle(), so both backends fix the same triple for an arm;",
-    "freeze() fixes the tried set once (settle, then the first set), after",
-    "  which a solve neither counts nor relearns: it depends on nothing but",
-    "  the arm and the target, as the C++ solve_frozen() does.",
+    "freeze() fixes the tried set once per arm, as choose_triple() in the",
+    "  C++ copy does and from the same 16 targets: the set whose 16 x 16",
+    "  problem passes its rank test most often. A solve then neither counts",
+    "  nor relearns, so it depends on nothing but the arm and the target.",
 ]
 
 
 def vendor_py(src: Path, license_text: str) -> str:
     text = _read(src, "ufca_ik/ufca_ik.py")
-    text = _sub(
-        text,
-        "            if Ts is None: Ts = _fk_batch(np.random.default_rng(self._seed).uniform(-np.pi, np.pi, (3, 6)), self._Fm, self._Bm)\n",
-        "            if Ts is None: Ts = _fk_batch(_settle_angles(), self._Fm, self._Bm)\n",
-    )
     text = _sub(
         text,
         "        self._np, self._nf, self._stale = [0] * 6, [0] * 6, 0           # passes and failures of the 16 x 16 problem of each set\n",
@@ -177,9 +210,16 @@ def vendor_py(src: Path, license_text: str) -> str:
         text,
         "    @property\n    def triples(self):\n",
         "    def freeze(self):\n"
-        '        """ssik: fix the set whose 16 x 16 problem every later solve tries first (the choice of settle()), after which a\n'
-        '        solve neither counts nor relearns, as solve_frozen() in the C++ copy; returns that set (None: the 24 x 24 path)"""\n'
-        "        self.settle(); self._kept = self._first_set(); self._frozen = True\n"
+        '        """ssik: fix the set whose 16 x 16 problem every later solve tries first, as choose_triple() in the C++ copy:\n'
+        "        of 16 fixed targets of the arm, the set whose 16 x 16 problem passes its rank test most often, the first in _ORDER\n"
+        "        among equals, None (the 24 x 24 path) if none passes on more than half. A solve then neither counts nor\n"
+        '        relearns. Returns that set."""\n'
+        "        Ts = _fk_batch(_choice_angles(16), self._Fm, self._Bm); best, best_pass = None, 16 // 2\n"
+        "        for k in _ORDER:\n"
+        "            passes = sum(bool(self.roots_q4_16(self.equations(self.chain(k, T), k)[0])[1]) for T in Ts)\n"
+        "            if passes > best_pass: best, best_pass = k, passes\n"
+        "            if passes == len(Ts): break                                 # a later set can only tie, and ties go first\n"
+        "        self._kept, self._frozen = best, True\n"
         "        return self._kept\n\n"
         "    def ik_frozen(self, T, info=None):\n"
         '        """ssik: ik() on the frozen set, without joint limits or a change of unit"""\n'
@@ -194,27 +234,37 @@ def vendor_py(src: Path, license_text: str) -> str:
     text = _sub(
         text,
         "class UfcaIK:\n",
-        "def _settle_angles():\n"
-        '    """ssik: the joint angles of the three settle targets, from the xorshift generator of the C++ settle()"""\n'
+        "def _choice_angles(n):\n"
+        '    """ssik: the joint angles of n targets, from the xorshift generator of the C++ settle() and choose_triple()"""\n'
         "    st, out = 0x9E3779B97F4A7C15, []\n"
-        "    for _ in range(18):\n"
+        "    for _ in range(6 * n):\n"
         "        st ^= (st << 13) & 0xFFFFFFFFFFFFFFFF; st ^= st >> 7; st ^= (st << 17) & 0xFFFFFFFFFFFFFFFF\n"
         "        out.append(math.pi * ((st >> 11) / 9007199254740992.0 * 2 - 1))\n"
-        "    return np.array(out).reshape(3, 6)\n\n\n"
+        "    return np.array(out).reshape(n, 6)\n\n\n"
         "class UfcaIK:\n",
     )
     return _provenance("#", PY_EDITS, license_text) + text
 
 
-def main() -> None:
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
-    src = Path(sys.argv[1])
+def render(src: Path = UPSTREAM_DIR) -> dict[Path, str]:
+    """The vendored files this script writes from the upstream files in ``src``."""
     license_text = _read(src, "LICENSE")
-    CPP_OUT.parent.mkdir(parents=True, exist_ok=True)
-    PY_OUT.parent.mkdir(parents=True, exist_ok=True)
-    CPP_OUT.write_text(vendor_cpp(src, license_text))
-    PY_OUT.write_text(vendor_py(src, license_text))
+    return {CPP_OUT: vendor_cpp(src, license_text), PY_OUT: vendor_py(src, license_text)}
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if args not in ([], ["--check"]):
+        raise SystemExit(__doc__)
+    files = render()
+    if args == ["--check"]:
+        drifted = [p for p, text in files.items() if not p.exists() or p.read_text() != text]
+        for p in drifted:
+            print(f"{p.relative_to(ROOT)} differs from scripts/vendor_ufca.py's output")
+        raise SystemExit(1 if drifted else 0)
+    for p, text in files.items():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
     (PY_OUT.parent / "__init__.py").touch()
     print(f"wrote {CPP_OUT.relative_to(ROOT)} and {PY_OUT.relative_to(ROOT)}")
 
