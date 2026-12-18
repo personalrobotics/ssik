@@ -76,6 +76,7 @@ def _cached_solver(kb: KinBody) -> UfcaIK:
 # parity gate's 4,705 poses of the 15 general_6r arms, every regular target
 # where it missed a genuine RR root returned a solution with sigma_min below
 # 9e-5, or returned none. 1e-3 keeps 99% of uniform targets on UFCA.
+# scripts/survey_ufca_guard.py reproduces this measurement.
 SIGMA_MIN = 1e-3
 
 
