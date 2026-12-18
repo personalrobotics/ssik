@@ -38,6 +38,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ssik._kinbody import Joint, KinBody
+from ssik._vendor.ufca_ik import UfcaIK
 from ssik.core.solution import Solution
 from ssik.core.tolerances import DEFAULT_TOLERANCE_POLICY, TolerancePolicy
 from ssik.kinematics._scalar3 import _se3_inv
@@ -63,6 +64,7 @@ from ssik.solvers.ikgeo import (
     two_parallel,
 )
 from ssik.solvers.ikgeo._raghavan_roth import primed_linearity_for_dh
+from ssik.solvers.ikgeo.general_6r_ufca import fast_solve, frozen_solver
 from ssik.subproblems._rotation import rotation_matrix
 
 __all__ = ["choose_lock_joint", "solve"]
@@ -296,6 +298,30 @@ def choose_lock_joint(kb: KinBody, policy: TolerancePolicy = DEFAULT_TOLERANCE_P
 # ---------------------------------------------------------------------------
 # Dispatch: map solver name -> solver function.
 # ---------------------------------------------------------------------------
+
+
+# Frozen UFCA solvers of each lock sample's 6R sub-chain (#738), per 7R chain
+# object: {id(kb): (kb, {(lock_idx, q_lock): (sub_kb, solver)})}. Fixing a
+# solver's retained joints costs 60-550 ms in NumPy, so it is paid once per
+# sample of an arm (an artifact or a Manipulator keeps one kb), not per solve.
+_UFCA_LOCKS: dict[int, tuple[KinBody, dict[tuple[int, float], tuple[KinBody, UfcaIK]]]] = {}
+
+
+def _ufca_lock(kb: KinBody, lock_idx: int, q_lock: float) -> tuple[KinBody, UfcaIK]:
+    """The locked sub-chain at ``q_lock`` and its frozen UFCA solver, cached."""
+    hit = _UFCA_LOCKS.get(id(kb))
+    if hit is None or hit[0] is not kb:
+        if len(_UFCA_LOCKS) >= 16:
+            _UFCA_LOCKS.clear()
+        hit = (kb, {})
+        _UFCA_LOCKS[id(kb)] = hit
+    key = (lock_idx, q_lock)
+    entry = hit[1].get(key)
+    if entry is None:
+        sub_kb = _lock_joint(kb, lock_idx, q_lock)
+        entry = (sub_kb, frozen_solver(sub_kb))
+        hit[1][key] = entry
+    return entry
 
 
 def _dispatch(
@@ -547,6 +573,7 @@ def solve(
     q_seed: NDArray[np.float64] | None = None,
     dispatch_cache: Sequence[str] | None = None,
     respect_limits: bool | str = False,
+    ufca: bool = True,
 ) -> tuple[list[Solution], bool]:
     """Analytic IK for any 7R arm via joint-locking + inner 6R solver.
 
@@ -590,6 +617,10 @@ def solve(
         Codegen artifacts emitted for non-SRS 7R arms bake this from
         the codegen-time topology probe (#142 item 4); manual callers
         leave ``None``.
+    :param ufca: solve each lock sample's 6R sub-chain with UFCA first
+        (#738, :mod:`ssik.solvers.ikgeo.general_6r_ufca`, with its
+        near-singular guard) and dispatch to the inner solver only for a
+        sample UFCA declines. ``False`` gives the inner solvers alone.
     :returns: ``(solutions, is_ls)``. Each :class:`Solution.q` is a
         7-vector including the locked joint's value. Solutions are
         deduplicated in wrap-to-pi joint-angle distance. Solutions are
@@ -682,6 +713,45 @@ def solve(
     seeded = q_seed_arr is not None
     inner_max_solutions = None if seeded else max_solutions
 
+    # UFCA's answer per lock value, computed at most once per call (the
+    # primary and the fallback pass both consult it): None when it declines.
+    ufca_memo: dict[float, list[Solution] | None] = {}
+
+    def _ufca_sample(q_lock: float) -> list[Solution] | None:
+        if q_lock not in ufca_memo:
+            sub_kb, ik = _ufca_lock(kb, lock_idx, q_lock)
+            ufca_memo[q_lock] = fast_solve(sub_kb, T_target, policy.subproblem_numerical, ik)
+        return ufca_memo[q_lock]
+
+    def _solve_sample(
+        sub_kb: KinBody, sample_idx: int, cached_rr_only: bool
+    ) -> tuple[list[Solution] | None, bool]:
+        """The inner solver's answer for one lock sample; ``(None, True)`` when
+        its topology probe fails on this lock value."""
+        if cache_arr is not None:
+            # Codegen-time topology probe (#142 item 4); skip the per-IK
+            # ``_topology_rank`` call (~70 us with chain-reversal).
+            solver_name = cache_arr[sample_idx]
+        else:
+            # Re-check topology per sample: rotating downstream axes by
+            # R_lock can switch which tier-0/1 specialization matches.
+            _, solver_name = _topology_rank(sub_kb, policy)
+        try:
+            return _dispatch(
+                solver_name,
+                sub_kb,
+                T_target,
+                policy,
+                allow_refinement=allow_refinement,
+                refinement_max_iters=refinement_max_iters,
+                max_solutions=inner_max_solutions,
+                cached_rr_only=cached_rr_only,
+            )
+        except ValueError:
+            # Topology may fail marginally on some lock values (e.g.
+            # near-parallel becoming exactly parallel). Skip.
+            return None, True
+
     def _sweep(cached_rr_only: bool) -> tuple[list[Solution], int]:
         """Run the lock-sweep once. With ``cached_rr_only`` (the primary
         pass on the primed artifact path), only the cached-RR fast path is
@@ -692,31 +762,16 @@ def solve(
         samples_evaluated = 0
         for sample_idx, q_lock in enumerate(samples):
             samples_evaluated = sample_idx + 1
-            sub_kb = _lock_joint(kb, lock_idx, float(q_lock))
-            if cache_arr is not None:
-                # Codegen-time topology probe (#142 item 4); skip the per-IK
-                # ``_topology_rank`` call (~70 us with chain-reversal).
-                solver_name = cache_arr[sample_idx]
+            fast = _ufca_sample(float(q_lock)) if ufca else None
+            if fast is not None:
+                sub_sols = fast if inner_max_solutions is None else fast[:inner_max_solutions]
             else:
-                # Re-check topology per sample: rotating downstream axes by
-                # R_lock can switch which tier-0/1 specialization matches.
-                _, solver_name = _topology_rank(sub_kb, policy)
-            try:
-                sub_sols, is_ls = _dispatch(
-                    solver_name,
-                    sub_kb,
-                    T_target,
-                    policy,
-                    allow_refinement=allow_refinement,
-                    refinement_max_iters=refinement_max_iters,
-                    max_solutions=inner_max_solutions,
-                    cached_rr_only=cached_rr_only,
-                )
-            except ValueError:
-                # Topology may fail marginally on some lock values (e.g.
-                # near-parallel becoming exactly parallel). Skip.
-                continue
-            if is_ls or not sub_sols:
+                sub_kb = _lock_joint(kb, lock_idx, float(q_lock))
+                found, is_ls = _solve_sample(sub_kb, sample_idx, cached_rr_only)
+                if found is None or is_ls:
+                    continue
+                sub_sols = found
+            if not sub_sols:
                 continue
             for inner in sub_sols:
                 sub_q = inner.q

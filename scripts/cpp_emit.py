@@ -589,10 +589,24 @@ def _render_jointlock_solve(arm: str, kb: KinBody) -> tuple[str, list[str]] | No
         "  return {" + ", ".join(f"rr_coeffs_{i}" for i in range(16)) + "};",
         "}",
         "",
+        "// UFCA per lock sample (#738), built once; each sample falls back to its",
+        "// inner solver when UFCA declines.",
+        "inline const std::array<UfcaArm, 16>& jl_ufca() {",
+        "  static const std::array<UfcaArm, 16> arms = [] {",
+        "    std::array<UfcaArm, 16> a;",
+        "    const auto c = consts();",
+        "    const auto jl = jl_consts();",
+        "    for (int i = 0; i < 16; ++i)",
+        "      a[i] = make_ufca_arm_locked(c, jl.lock_idx, jl.q_lock[i]);",
+        "    return a;",
+        "  }();",
+        "  return arms;",
+        "}",
+        "",
         "inline std::vector<Solution<DOF>> solve(",
         "    const Pose& T, const ArtifactParams<DOF>& p = {}) {",
         "  return jointlock_artifact_solve<16>(consts(), jl_consts(), jl_rr(), jl_coeffs(),",
-        "                                      limits(), T, p);",
+        "                                      limits(), T, p, &jl_ufca());",
         "}",
     ]
     return ('#include "ssik_cpp/solvers/jointlock_seven_r.hpp"', body)
@@ -621,10 +635,24 @@ def _render_jointlock_hp(
         "  return {" + ", ".join(f"hp_sub_{i}()" for i in range(16)) + "};",
         "}",
         "",
+        "// UFCA per lock sample (#738), built once; each sample falls back to its",
+        "// inner solver when UFCA declines.",
+        "inline const std::array<UfcaArm, 16>& jl_ufca() {",
+        "  static const std::array<UfcaArm, 16> arms = [] {",
+        "    std::array<UfcaArm, 16> a;",
+        "    const auto c = consts();",
+        "    const auto jl = jl_consts();",
+        "    for (int i = 0; i < 16; ++i)",
+        "      a[i] = make_ufca_arm_locked(c, jl.lock_idx, jl.q_lock[i]);",
+        "    return a;",
+        "  }();",
+        "  return arms;",
+        "}",
+        "",
         "inline std::vector<Solution<DOF>> solve(",
         "    const Pose& T, const ArtifactParams<DOF>& p = {}) {",
         "  return jointlock_hp_artifact_solve<16>(consts(), jl_consts(), jl_hp(), jl_hp_sub(),",
-        "                                         limits(), T, p);",
+        "                                         limits(), T, p, &jl_ufca());",
         "}",
     ]
     return ('#include "ssik_cpp/solvers/jointlock_seven_r.hpp"', body)
@@ -1068,8 +1096,6 @@ _MATCH_TOL = {6: 1e-3, 7: 1e-2}
 # are strict xfails in tests/test_native_parity.py, which attributes them.
 # Every other arm must cover its whole golden.
 _KNOWN_INCOMPLETE: dict[str, tuple[dict[str, int], str]] = {
-    # The monic-companion eigensolve loses real roots at degenerate lock samples.
-    "kassow_kr810_ik": ({"darwin": 2, "linux": 4}, "#544 (HP jointlock eigensolve)"),
     # Python's in-limits resolver misses a narrow feasible swivel arc that
     # native's finds, so these golden poses hold Python's rescue samples of the
     # arc, while native returns its own analytic samples and never rescues.

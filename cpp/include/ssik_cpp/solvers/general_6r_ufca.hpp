@@ -57,12 +57,21 @@ inline void row_major(const Eigen::Matrix4d& m, double* out) {
 
 }  // namespace ufca_detail
 
+// A UFCA arm from its chain T = B Rz(q1) F1 ... Rz(q6) F6 (row-major), triple fixed.
+inline UfcaArm make_ufca_arm(const double* b, const double* fs) {
+  UfcaArm arm;
+  auto robot = std::make_shared<ufca::Robot>();
+  ufca::init(*robot, b, fs);
+  arm.triple = ufca::choose_triple(*robot);
+  arm.robot = std::move(robot);
+  return arm;
+}
+
 // The arm in UFCA's form, with its triple fixed.
 inline UfcaArm make_ufca_arm(const JointConsts<6>& c) {
   namespace d = ufca_detail;
-  UfcaArm arm;
   for (int i = 0; i < 6; ++i)
-    if (c.type[i] != JointType::Revolute) return arm;
+    if (c.type[i] != JointType::Revolute) return {};
   std::array<Eigen::Matrix4d, 6> a;
   for (int i = 0; i < 6; ++i) a[i] = d::axis_frame(c.axis[i]);
   double b[16];
@@ -73,11 +82,36 @@ inline UfcaArm make_ufca_arm(const JointConsts<6>& c) {
     if (i < 5) f = f * c.t_left[i + 1] * a[i + 1];
     d::row_major(f, fs + 16 * i);
   }
-  auto robot = std::make_shared<ufca::Robot>();
-  ufca::init(*robot, b, fs);
-  arm.triple = ufca::choose_triple(*robot);
-  arm.robot = std::move(robot);
-  return arm;
+  return make_ufca_arm(b, fs);
+}
+
+// The 6R sub-chain of a 7R arm with joint `lock_idx` held at `q_lock`, in UFCA's
+// form (the jointlock sweep's lock samples, #738): the locked joint's fixed
+// transform folds into the link transforms around it.
+inline UfcaArm make_ufca_arm_locked(const JointConsts<7>& c, int lock_idx, double q_lock) {
+  namespace d = ufca_detail;
+  for (int i = 0; i < 7; ++i)
+    if (c.type[i] != JointType::Revolute) return {};
+  double b[16];
+  double fs[6 * 16];
+  Eigen::Matrix4d pending = Eigen::Matrix4d::Identity();
+  int free = 0;
+  for (int k = 0; k < 7; ++k) {
+    if (k == lock_idx) {
+      Eigen::Matrix4d joint = Eigen::Matrix4d::Identity();
+      joint.block<3, 3>(0, 0) =
+          Eigen::AngleAxisd(q_lock, c.axis[k].normalized()).toRotationMatrix();
+      pending = pending * c.t_left[k] * joint * c.t_right[k];
+      continue;
+    }
+    const Eigen::Matrix4d a = d::axis_frame(c.axis[k]);
+    pending = pending * c.t_left[k] * a;
+    d::row_major(pending, free == 0 ? b : fs + 16 * (free - 1));
+    pending = a.transpose() * c.t_right[k];
+    ++free;
+  }
+  d::row_major(pending, fs + 16 * 5);
+  return make_ufca_arm(b, fs);
 }
 
 // UFCA's answer is taken only if every returned solution's spatial Jacobian has
@@ -113,6 +147,40 @@ inline std::optional<std::vector<Solution<6>>> ufca_fast_solve(const UfcaArm& ar
                            .eigenvalues()(0);
     if (!(lam >= kUfcaSigmaMin * kUfcaSigmaMin)) return std::nullopt;
     s.fk_residual = (fk<6>(c, s.q) - T).norm();
+    if (!(s.fk_residual <= fk_atol)) return std::nullopt;
+    out.push_back(s);
+  }
+  return out;
+}
+
+// ufca_fast_solve for a lock sample of a 7R arm: the sub-chain's solutions
+// padded with q_lock, each guarded on the free joints' columns of the 7R spatial
+// Jacobian (the sub-chain's own Jacobian) and checked against the 7R chain.
+inline std::optional<std::vector<Solution<7>>> ufca_fast_solve_locked(
+    const UfcaArm& arm, const JointConsts<7>& c, int lock_idx, double q_lock, const Pose& T,
+    double fk_atol) {
+  if (!arm.robot) return std::nullopt;
+  double t[16];
+  ufca_detail::row_major(T, t);
+  double q[32 * 6];
+  int info[7] = {0, 0, 0, 0, 0, 0, 0};
+  const int n = ufca::solve_frozen(*arm.robot, arm.triple, t, q, info);
+  if (info[0] == 0 || n == 0) return std::nullopt;
+  std::vector<Solution<7>> out;
+  out.reserve(n);
+  for (int i = 0; i < n; ++i) {
+    Solution<7> s;
+    for (int k = 0, j = 0; k < 7; ++k) s.q[k] = k == lock_idx ? q_lock : q[i * 6 + j++];
+    const Eigen::Matrix<double, 6, 7> j7 = spatial_jacobian<7>(c, s.q);
+    Eigen::Matrix<double, 6, 6> jac;
+    for (int k = 0, j = 0; k < 7; ++k)
+      if (k != lock_idx) jac.col(j++) = j7.col(k);
+    const Eigen::Matrix<double, 6, 6> jtj = jac.transpose() * jac;
+    const double lam = Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>>(
+                           jtj, Eigen::EigenvaluesOnly)
+                           .eigenvalues()(0);
+    if (!(lam >= kUfcaSigmaMin * kUfcaSigmaMin)) return std::nullopt;
+    s.fk_residual = (fk<7>(c, s.q) - T).norm();
     if (!(s.fk_residual <= fk_atol)) return std::nullopt;
     out.push_back(s);
   }
