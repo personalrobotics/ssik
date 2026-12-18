@@ -9,7 +9,7 @@ cpp/include/ssik_cpp/third_party/ufca_ik.hpp and src/ssik/_vendor/ufca_ik.py:
 each is the upstream file with the mechanical edits listed in its header and
 applied below. It refuses any upstream file whose SHA-256 is not the pinned
 one, and each edit fails loudly if its upstream line is not found exactly as
-expected. tests/test_vendor_ufca.py runs ``--check``'s comparison, so the
+expected. tests/test_vendored.py runs ``--check``'s comparison, so the
 vendored copies cannot drift from this script's output by a hand edit.
 
 To move to a new upstream release (third_party/ufca_ik/README.md):
