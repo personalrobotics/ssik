@@ -181,7 +181,9 @@ grid.
 `ikgeo.spherical_two_intersecting` and `ikgeo.spherical`, which have no native
 solver, and for a `jointlock.seven_r` arm built at runtime: only the prebuilt
 jointlock arms ship the data that family needs. A runtime `ikgeo.general_6r`
-arm needs its Raghavan-Roth tensor, about 28 s the first time on a machine and
+arm solves most targets with UFCA, built from its joint data at no cost, but
+still needs its Raghavan-Roth tensor for the degenerate and near-singular
+targets UFCA defers: about 28 s the first time on a machine and
 milliseconds afterwards from the per-arm preparation cache
 (`Manipulator.prepare()` pays it ahead of time). The arrays of each family are
 specified in [`docs/specs/solver_data.md`](../docs/specs/solver_data.md).

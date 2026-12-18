@@ -41,4 +41,4 @@ ssik covers the kinematic classes that the subproblem-decomposition libraries (E
 
 ## License
 
-[BSD-3-Clause](https://github.com/personalrobotics/ssik/blob/main/LICENSE). Clean-room reimplementations of algorithms from BSD-3-licensed IK-Geo and the academic publications of Raghavan–Roth (1990), Manocha–Canny (1994), Singh–Kreutz (1989), and Husty–Pfurner (2007). Algorithmic lineage documented in module docstrings.
+[BSD-3-Clause](https://github.com/personalrobotics/ssik/blob/main/LICENSE). Clean-room reimplementations of algorithms from BSD-3-licensed IK-Geo and the academic publications of Raghavan–Roth (1990), Manocha–Canny (1994), Singh–Kreutz (1989), and Husty–Pfurner (2007). It also vendors UFCA (Wan–Harada 2026, MIT), which solves the general-6R arms; see [`third_party/ufca_ik`](https://github.com/personalrobotics/ssik/tree/main/third_party/ufca_ik). Algorithmic lineage documented in module docstrings.
