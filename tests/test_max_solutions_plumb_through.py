@@ -232,7 +232,9 @@ def test_jointlock_plumbs_max_solutions_through_dispatch(rizon4_kb: KinBody) -> 
 
     jointlock_seven_r._dispatch = _spy_dispatch  # type: ignore[attr-defined]
     try:
-        sols, _ = jointlock_seven_r.solve(rizon4_kb, T, max_solutions=1)
+        # The inner-dispatch path: with UFCA on (#738) it answers these
+        # samples itself and no inner solver is called.
+        sols, _ = jointlock_seven_r.solve(rizon4_kb, T, max_solutions=1, ufca=False)
     finally:
         jointlock_seven_r._dispatch = real_dispatch  # type: ignore[attr-defined]
 

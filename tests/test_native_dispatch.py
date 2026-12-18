@@ -126,6 +126,10 @@ def test_native_kwarg_accepted() -> None:
 # Options native does not implement, at a pose where honouring them changes the
 # answer. Each hook family is covered: 6R, thin-wrapper 7R and jointlock 7R.
 _Q_OPTIONS = [0.3, 0.5, -0.4, 0.2, 0.9, -0.1, 0.4]
+# Since UFCA solves the jointlock samples (#738), refinement changes nothing on
+# the Rizons, whose RR fallback rarely runs; the KR810's HP fallback still
+# refines, and at this pose (the parity gate's uniform/14) it doubles the set.
+_Q_KR810_REFINE = [-5.129296, 2.820756, -4.598846, 0.064842, 0.349921, -0.785662, 5.685127]
 _TIGHT = TolerancePolicy(subproblem_numerical=1e-15)
 
 
@@ -134,20 +138,26 @@ _TIGHT = TolerancePolicy(subproblem_numerical=1e-15)
     reason="ssik._ssik_native not built (see scripts/build_cpp_ext.py --out-dir src/ssik)",
 )
 @pytest.mark.parametrize(
-    ("arm_name", "options"),
+    ("arm_name", "options", "q"),
     [
-        pytest.param("puma560_ik", {"policy": _TIGHT}, id="puma560-policy"),
-        pytest.param("iiwa14_ik", {"policy": _TIGHT}, id="iiwa14-policy"),
-        pytest.param("rizon4_ik", {"policy": _TIGHT, "allow_rescue": False}, id="rizon4-policy"),
-        pytest.param("rizon4_ik", {"allow_refinement": True}, id="rizon4-refinement"),
+        pytest.param("puma560_ik", {"policy": _TIGHT}, _Q_OPTIONS, id="puma560-policy"),
+        pytest.param("iiwa14_ik", {"policy": _TIGHT}, _Q_OPTIONS, id="iiwa14-policy"),
+        pytest.param(
+            "rizon4_ik", {"policy": _TIGHT, "allow_rescue": False}, _Q_OPTIONS, id="rizon4-policy"
+        ),
+        pytest.param(
+            "kassow_kr810_ik", {"allow_refinement": True}, _Q_KR810_REFINE, id="kr810-refinement"
+        ),
     ],
 )
-def test_non_default_options_run_the_python_path(arm_name: str, options: dict[str, Any]) -> None:
+def test_non_default_options_run_the_python_path(
+    arm_name: str, options: dict[str, Any], q: list[float]
+) -> None:
     """The default solve (native) honours a non-default ``policy`` or
     ``allow_refinement`` by running the Python path, and returns exactly what
     ``native=False`` returns (#625)."""
     mod = importlib.import_module(f"ssik.prebuilt.{arm_name}")
-    t = mod.fk(np.asarray(_Q_OPTIONS[: len(mod._KB.joints)]))
+    t = mod.fk(np.asarray(q[: len(mod._KB.joints)]))
     py = mod.solve(t, native=False, **options)
     # Premise: the option changes the answer here, so ignoring it is visible.
     assert not _set_match(py, mod.solve(t, native=False)), f"{arm_name}: option has no effect"

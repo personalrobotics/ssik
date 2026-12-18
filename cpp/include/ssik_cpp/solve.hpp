@@ -418,10 +418,11 @@ struct JointlockRr {
   JointlockConsts<S> jl;
   std::array<RrConsts, S> rr;
   std::array<rr_detail::RrCoeffTensor, S> tensors;
+  std::array<UfcaArm, S> ufca;  // one per lock sample (#738)
   std::vector<Solution<7>> solve(const Pose& T, const ArtifactParams<7>& p) const {
     std::array<TensorCoeffs, S> coeffs;
     for (int i = 0; i < S; ++i) coeffs[i].tensor = &tensors[i];
-    return jointlock_artifact_solve<S>(c, jl, rr, coeffs, lim, T, p);
+    return jointlock_artifact_solve<S>(c, jl, rr, coeffs, lim, T, p, &ufca);
   }
 };
 
@@ -433,8 +434,9 @@ struct JointlockHp {
   JointlockConsts<S> jl;
   std::array<HpConsts, S> hp;
   std::array<JointConsts<6>, S> sub;
+  std::array<UfcaArm, S> ufca;  // one per lock sample (#738)
   std::vector<Solution<7>> solve(const Pose& T, const ArtifactParams<7>& p) const {
-    return jointlock_hp_artifact_solve<S>(c, jl, hp, sub, lim, T, p);
+    return jointlock_hp_artifact_solve<S>(c, jl, hp, sub, lim, T, p, &ufca);
   }
 };
 
@@ -529,7 +531,10 @@ void read_jointlock_head(Reader& r, F& f) {
   // lock_idx picks the locked joint of seven; the other six form the sub-chain.
   f.jl.lock_idx = r.index("lock_idx", 0, 7);
   const auto& q_lock = r.f64("q_lock", {kJointlockSamples});
-  for (int i = 0; i < kJointlockSamples; ++i) f.jl.q_lock[i] = q_lock[i];
+  for (int i = 0; i < kJointlockSamples; ++i) {
+    f.jl.q_lock[i] = q_lock[i];
+    f.ufca[i] = make_ufca_arm_locked(f.c, f.jl.lock_idx, q_lock[i]);
+  }
 }
 
 inline Impl read_jointlock_rr(Reader& r) {

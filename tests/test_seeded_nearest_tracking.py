@@ -157,24 +157,32 @@ def test_jointlock_seeded_returns_full_branch_set(franka_kb: KinBody) -> None:
 
 
 def test_jointlock_seeded_dispatches_fewer_than_exhaustive(franka_kb: KinBody) -> None:
-    """The lock-outward early-exit (#331) evaluates far fewer inner sub-solves
-    than the exhaustive sweep -- the speed win, asserted structurally (no
-    wall-clock)."""
+    """The lock-outward early-exit (#331) evaluates far fewer per-sample
+    sub-solves than the exhaustive sweep -- the speed win, asserted
+    structurally (no wall-clock). A sub-solve is UFCA's (#738) or, where it
+    declines, the inner solver's."""
     q_seed = np.array([0.3, -0.4, 0.2, -1.6, 0.1, 1.3, 0.5])
     T = poe_forward_kinematics(franka_kb, q_seed)
     real_dispatch = jointlock_seven_r._dispatch  # type: ignore[attr-defined]
+    real_fast = jointlock_seven_r.fast_solve  # type: ignore[attr-defined]
 
     def _count(*args: object, **kwargs: object) -> object:
         _count.n += 1  # type: ignore[attr-defined]
         return real_dispatch(*args, **kwargs)  # type: ignore[arg-type]
 
+    def _count_fast(*args: object, **kwargs: object) -> object:
+        _count.n += 1  # type: ignore[attr-defined]
+        return real_fast(*args, **kwargs)  # type: ignore[arg-type]
+
     def _run(**solve_kwargs: object) -> int:
         _count.n = 0  # type: ignore[attr-defined]
         jointlock_seven_r._dispatch = _count  # type: ignore[attr-defined,assignment]
+        jointlock_seven_r.fast_solve = _count_fast  # type: ignore[attr-defined,assignment]
         try:
             jointlock_seven_r.solve(franka_kb, T, respect_limits=False, **solve_kwargs)  # type: ignore[arg-type]
         finally:
             jointlock_seven_r._dispatch = real_dispatch  # type: ignore[attr-defined]
+            jointlock_seven_r.fast_solve = real_fast  # type: ignore[attr-defined]
         return _count.n  # type: ignore[attr-defined,no-any-return]
 
     seeded_dispatches = _run(q_seed=q_seed, max_solutions=1)

@@ -7,6 +7,11 @@
 //     cases where RR is incomplete -> jointlock_hp_artifact_solve runs the
 //     Husty-Pfurner Study-quaternion kernel (hp_core) per sample.
 //
+// UFCA first (#738): given `ufca`, one UfcaArm per lock sample
+// (make_ufca_arm_locked), each sample's sub-chain is solved by UFCA, with the
+// near-singular guard of general_6r_ufca.hpp, and falls back to its inner solver
+// (RR or HP) only when UFCA declines. Null keeps the inner solvers alone.
+//
 // Everything per-sample is baked at emit time: the lock similarity transform
 // depends only on the (fixed) sample angle, so each of the N samples has a fixed
 // 6R sub-chain whose DH bridge + inner-solver constants are emitted like any 6R
@@ -23,6 +28,7 @@
 #include "ssik_cpp/finalize.hpp"
 #include "ssik_cpp/parallel.hpp"
 #include "ssik_cpp/solvers/general_6r.hpp"
+#include "ssik_cpp/solvers/general_6r_ufca.hpp"
 #include "ssik_cpp/solvers/husty_pfurner.hpp"
 
 namespace ssik {
@@ -70,7 +76,8 @@ std::vector<Solution<7>> jointlock_artifact_solve(const JointConsts<7>& c,
                                                   const JointlockConsts<NSamples>& jl,
                                                   const std::array<RrConsts, NSamples>& rr,
                                                   const CoeffFns& coeffs, const JointLimits<7>& lim,
-                                                  const Pose& T, const ArtifactParams<7>& p) {
+                                                  const Pose& T, const ArtifactParams<7>& p,
+                                                  const std::array<UfcaArm, NSamples>* ufca = nullptr) {
   // core: sweep the locked joint, RR-solve each 6R sub-chain, pad to 7-DOF. The
   // NSamples RR solves are independent; fan out with each sample writing its own
   // slot -> no race, merged in sample order (identical dedup to the serial path).
@@ -91,6 +98,13 @@ std::vector<Solution<7>> jointlock_artifact_solve(const JointConsts<7>& c,
     }
     std::array<std::vector<Solution<7>>, NSamples> per;
     parallel_for(NSamples, [&](std::size_t i) {
+      if (ufca != nullptr) {
+        if (auto f = ufca_fast_solve_locked((*ufca)[i], c, jl.lock_idx, jl.q_lock[i], tp,
+                                            kGeneral6rFkAtol)) {
+          per[i] = std::move(*f);
+          return;
+        }
+      }
       // Accepted sub-chain candidates are polished on the DH chain, which needs
       // no POE consts (Python's solve_all_ik polishes the same chain).
       const auto sub = general_6r_core(kNoRefineConsts, rr[i], coeffs[i], tp, kGeneral6rFkAtol,
@@ -172,13 +186,21 @@ template <int NSamples>
 std::vector<Solution<7>> jointlock_hp_artifact_solve(
     const JointConsts<7>& c, const JointlockConsts<NSamples>& jl,
     const std::array<HpConsts, NSamples>& hp, const std::array<JointConsts<6>, NSamples>& sub,
-    const JointLimits<7>& lim, const Pose& T, const ArtifactParams<7>& p) {
+    const JointLimits<7>& lim, const Pose& T, const ArtifactParams<7>& p,
+    const std::array<UfcaArm, NSamples>* ufca = nullptr) {
   const auto core = [&](const Pose& tp) {
     // The NSamples sub-chain solves are independent (hp_core is pure, reads only
     // baked consts); fan out with each sample writing its own slot -> no race.
     // Merge in sample order so dedup7 sees the same order as the serial path.
     std::array<std::vector<Solution<7>>, NSamples> per;
     parallel_for(NSamples, [&](std::size_t i) {
+      if (ufca != nullptr) {
+        if (auto f = ufca_fast_solve_locked((*ufca)[i], c, jl.lock_idx, jl.q_lock[i], tp,
+                                            kGeneral6rFkAtol)) {
+          per[i] = std::move(*f);
+          return;
+        }
+      }
       for (const auto& s6 : hp_core(sub[i], hp[i], tp, p.refinement_max_iters)) {
         Solution<7> s7;
         int j = 0;
