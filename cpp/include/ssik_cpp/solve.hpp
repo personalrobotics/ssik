@@ -32,6 +32,7 @@
 #include "ssik_cpp/fk.hpp"
 #include "ssik_cpp/solver_data.hpp"
 #include "ssik_cpp/solvers/general_6r.hpp"
+#include "ssik_cpp/solvers/general_6r_ufca.hpp"
 #include "ssik_cpp/solvers/husty_pfurner.hpp"
 #include "ssik_cpp/solvers/jointlock_seven_r.hpp"
 #include "ssik_cpp/solvers/spherical_shoulder.hpp"
@@ -351,14 +352,20 @@ struct ThreeParallel {
   }
 };
 
+// ikgeo.general_6r: UFCA (#738) for a regular target, the Raghavan-Roth core
+// for a degenerate one.
 struct General6r {
   static constexpr int kDof = 6;
   JointConsts<6> c;
   JointLimits<6> lim;
   RrConsts rr;
   rr_detail::RrCoeffTensor tensor;
+  UfcaArm ufca;
   std::vector<Solution<6>> solve(const Pose& T, const ArtifactParams<6>& p) const {
-    return general_6r_artifact_solve(c, rr, TensorCoeffs{&tensor}, lim, T, p);
+    const auto fast = [this](const Pose& tp) {
+      return ufca_fast_solve(ufca, c, tp, kGeneral6rFkAtol);
+    };
+    return general_6r_artifact_solve(c, rr, TensorCoeffs{&tensor}, lim, T, p, fast);
   }
 };
 
@@ -452,6 +459,7 @@ inline Impl read_general_6r(Reader& r) {
   r.i32("q_rc", {-1, 2});
   f.tensor = read_rr_tensor(r, {}, 0, {0, r.extent("mono_factors", 0)}, {0, r.extent("po_rc", 0)},
                             {0, r.extent("q_rc", 0)});
+  f.ufca = make_ufca_arm(f.c);
   return f;
 }
 

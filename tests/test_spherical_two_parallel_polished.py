@@ -71,8 +71,8 @@ def _poses(m: Any) -> list[tuple[str, np.ndarray]]:
 def _oracle(m: Any, t: np.ndarray) -> list[np.ndarray]:
     found: list[np.ndarray] = []
     sols = [
-        *general_6r.solve(m._KB, t, _TIGHT, allow_refinement=True)[0],
-        *general_6r.solve(m._KB, t, DEFAULT_TOLERANCE_POLICY)[0],
+        *general_6r.solve(m._KB, t, _TIGHT, allow_refinement=True, ufca=False)[0],
+        *general_6r.solve(m._KB, t, DEFAULT_TOLERANCE_POLICY, ufca=False)[0],
     ]
     for s in sols:
         q = np.asarray(s.q, dtype=np.float64)

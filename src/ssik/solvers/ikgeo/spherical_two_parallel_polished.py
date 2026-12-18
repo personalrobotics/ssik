@@ -300,6 +300,7 @@ def solve(
             refinement_max_iters=refinement_max_iters,
             max_solutions=max_solutions,
             flag_continua=flag_continua,
+            ufca=False,
         )
     if max_solutions is not None:
         fast = fast[:max_solutions]

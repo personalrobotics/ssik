@@ -516,6 +516,7 @@ def _try_cached_rr(
             linearity_joint=linearity,
             apply_so3=apply_so3,
             max_solutions=max_solutions,
+            ufca=False,
         )
     except Exception as exc:
         _LOG.debug("jointlock cached-RR raised %s; falling back", type(exc).__name__)

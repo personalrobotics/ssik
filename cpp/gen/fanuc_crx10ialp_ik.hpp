@@ -6,6 +6,7 @@
 #include <vector>
 #include "ssik_cpp/parallel.hpp"
 #include "ssik_cpp/solvers/general_6r.hpp"
+#include "ssik_cpp/solvers/general_6r_ufca.hpp"
 
 namespace ssik::fanuc_crx10ialp_ik {
 
@@ -679,9 +680,15 @@ inline void rr_coeffs(const double t12[12], rr_detail::Mat14x9& p_sin,
 }
 
 // Self-contained IK solve -- header-only C++, no Python runtime.
+// UFCA (#738) solves a regular target; the Raghavan-Roth core a degenerate one.
 inline std::vector<Solution<DOF>> solve(
     const Pose& T, const ArtifactParams<DOF>& p = {}) {
-  return general_6r_artifact_solve(consts(), rr_consts(), rr_coeffs, limits(), T, p);
+  static const UfcaArm ufca = make_ufca_arm(consts());
+  const auto fast = [](const Pose& tp) {
+    return ufca_fast_solve(ufca, consts(), tp, kGeneral6rFkAtol);
+  };
+  return general_6r_artifact_solve(
+      consts(), rr_consts(), rr_coeffs, limits(), T, p, fast);
 }
 
 // Parallel batch solve: result[i] == solve(Ts[i], p), fanned across poses.
