@@ -348,12 +348,22 @@ def _render_general_6r_solve(kb: KinBody) -> tuple[str, list[str]] | None:
         *_render_rr_unit(kb),
         "",
         "// Self-contained IK solve -- header-only C++, no Python runtime.",
+        "// UFCA (#738) solves a regular target; the Raghavan-Roth core a degenerate one.",
         "inline std::vector<Solution<DOF>> solve(",
         "    const Pose& T, const ArtifactParams<DOF>& p = {}) {",
-        "  return general_6r_artifact_solve(consts(), rr_consts(), rr_coeffs, limits(), T, p);",
+        "  static const UfcaArm ufca = make_ufca_arm(consts());",
+        "  const auto fast = [](const Pose& tp) {",
+        "    return ufca_fast_solve(ufca, consts(), tp, kGeneral6rFkAtol);",
+        "  };",
+        "  return general_6r_artifact_solve(",
+        "      consts(), rr_consts(), rr_coeffs, limits(), T, p, fast);",
         "}",
     ]
-    return ('#include "ssik_cpp/solvers/general_6r.hpp"', body)
+    include = (
+        '#include "ssik_cpp/solvers/general_6r.hpp"\n'
+        '#include "ssik_cpp/solvers/general_6r_ufca.hpp"'
+    )
+    return (include, body)
 
 
 def _render_spherical_two_parallel_polished_solve(kb: KinBody) -> tuple[str, list[str]] | None:

@@ -49,6 +49,7 @@ from ssik.core.tolerances import DEFAULT_TOLERANCE_POLICY, TolerancePolicy
 from ssik.kinematics.poe_to_dh import poe_to_dh
 from ssik.refinement import kinbody_fk_jacobian_batch
 from ssik.solvers.ikgeo._raghavan_roth import solve_all_ik
+from ssik.solvers.ikgeo.general_6r_ufca import fast_solve
 
 _LOG = logging.getLogger(__name__)
 
@@ -68,6 +69,7 @@ def solve(
     apply_so3: bool = False,
     max_solutions: int | None = None,
     flag_continua: bool = False,
+    ufca: bool = True,
 ) -> tuple[list[Solution], bool]:
     """Analytic IK for any 6R chain via Raghavan-Roth + AE-3 leftvar selection.
 
@@ -92,12 +94,24 @@ def solve(
         deficient as a :class:`ssik.continuum.FlaggedSolution`, for the
         singular-continuum slide (``Manipulator.solve`` asks; an inner solver
         user such as jointlock does not pay for it).
+    :param ufca: try UFCA first (#738, :mod:`ssik.solvers.ikgeo.general_6r_ufca`)
+        and solve with Raghavan-Roth only a target it reports as degenerate.
+        ``False`` for the inner users whose results #738 leaves unchanged: the
+        jointlock 7R sweep and the polished family's fallback.
     """
     if len(kb.joints) != 6:
         raise ValueError(f"general_6r requires a 6-DOF chain; got {len(kb.joints)} joints")
     for joint in kb.joints:
         if joint.joint_type != "revolute":
             raise ValueError(f"general_6r requires all-revolute joints; got {joint.joint_type}")
+
+    if max_solutions is not None and max_solutions < 1:
+        raise ValueError(f"max_solutions must be >= 1 or None; got {max_solutions}")
+    if ufca:
+        fast = fast_solve(kb, T_target, policy.subproblem_numerical)
+        if fast is not None:
+            fast = fast if max_solutions is None else fast[:max_solutions]
+            return fast, len(fast) == 0
 
     dh = poe_to_dh(kb)
     t_target = np.asarray(T_target, dtype=np.float64)

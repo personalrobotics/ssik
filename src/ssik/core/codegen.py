@@ -307,6 +307,10 @@ def _render_specialised(
             "from ssik.solvers.ikgeo.spherical_two_parallel_polished import "
             "fast_solve as _polished_fast_solve\n"
         )
+    elif plan.solver_name == _GENERAL_6R:
+        # UFCA (#738), tried before the Raghavan-Roth body below, which stays
+        # the path for a target UFCA reports as degenerate.
+        buf.write("from ssik.solvers.ikgeo.general_6r_ufca import fast_solve as _ufca_fast_solve\n")
     buf.write("from ssik.subproblems._rotation import rotation_matrix as _rotation_matrix\n\n")
     buf.write(f'SOLVER_NAME = "{plan.solver_name}"\n')
     buf.write(f"SOLVER_TIER = {plan.tier}\n")
@@ -347,18 +351,19 @@ def _render_specialised(
                 continuum=_spec.continuum,
             )
         )
-        if plan.solver_name == _POLISHED_6R:
+        if plan.solver_name in _FAST_PATHS:
             body = buf.getvalue()
             buf = StringIO()
-            buf.write(_inject_polished_fast_path(body))
+            buf.write(_inject_fast_path(body, _FAST_PATHS[plan.solver_name]))
     buf.write(_render_fk_alias())
     buf.write(_render_all_export())
     return buf.getvalue()
 
 
 _POLISHED_6R = "ikgeo.spherical_two_parallel_polished"
+_GENERAL_6R = "ikgeo.general_6r"
 
-# The general_6r orchestrator lines the #729 fast path hooks onto: the algebraic
+# The general_6r orchestrator lines a fast path (#729, #738) hooks onto: the algebraic
 # call it skips, and the limit pass its solutions join.
 _RR_ALGEBRAIC = (
     "    T = np.asarray(T_target, dtype=np.float64)\n    candidates = _solve_algebraic(T)\n"
@@ -370,24 +375,39 @@ _RR_IN_LIMITS = (
 )
 
 
-def _inject_polished_fast_path(source: str) -> str:
-    """Put the #729 fast path in front of a rendered general_6r ``solve()``.
-
-    The polished closed-form set, when the pose allows it, replaces the
-    algebraic candidates and joins the general_6r limit/rescue/finalize tail
-    unchanged; otherwise the general_6r body runs exactly as in a general_6r
-    artifact.
-    """
-    if source.count(_RR_ALGEBRAIC) != 1 or source.count(_RR_IN_LIMITS) != 1:
-        raise AssertionError("general_6r orchestrator changed: re-anchor the #729 fast path")
-    source = source.replace(
-        _RR_ALGEBRAIC,
-        "    T = np.asarray(T_target, dtype=np.float64)\n"
+# The fast path each family puts in front of its general_6r ``solve()`` body:
+# the comment and the call that sets ``_fast`` (a solution list, or None to run
+# the Raghavan-Roth body unchanged).
+_FAST_PATHS = {
+    _POLISHED_6R: (
         "    # Approximately-spherical wrist (#729): closed-form on the idealized\n"
         "    # wrist, polished on this chain. None near the wrist singularity, where\n"
         "    # the general_6r path below solves the pose.\n"
         "    _fast = _polished_fast_solve(_KB, T, policy)\n"
-        "    candidates = _solve_algebraic(T) if _fast is None else []\n",
+    ),
+    _GENERAL_6R: (
+        "    # UFCA (#738): every isolated solution of a regular target. None for a\n"
+        "    # target it reports as degenerate, which the Raghavan-Roth path below\n"
+        "    # solves.\n"
+        "    _fast = _ufca_fast_solve(_KB, T, policy.subproblem_numerical)\n"
+    ),
+}
+
+
+def _inject_fast_path(source: str, fast_call: str) -> str:
+    """Put a fast path in front of a rendered general_6r ``solve()``.
+
+    The fast set, when the pose allows it, replaces the algebraic candidates
+    and joins the general_6r limit/rescue/finalize tail unchanged; otherwise
+    the general_6r body runs exactly as it would without the fast path.
+    """
+    if source.count(_RR_ALGEBRAIC) != 1 or source.count(_RR_IN_LIMITS) != 1:
+        raise AssertionError("general_6r orchestrator changed: re-anchor the fast path")
+    source = source.replace(
+        _RR_ALGEBRAIC,
+        "    T = np.asarray(T_target, dtype=np.float64)\n"
+        + fast_call
+        + "    candidates = _solve_algebraic(T) if _fast is None else []\n",
     )
     return source.replace(
         _RR_IN_LIMITS,

@@ -65,6 +65,7 @@ from ssik.refinement.rescue import rescue_via_T_perturbation as _rescue_via_T_pe
 from ssik.postprocess import finalize_solutions as _ps_finalize
 from ssik._native import try_native_solve as _try_native_solve
 from pathlib import Path as _Path
+from ssik.solvers.ikgeo.general_6r_ufca import fast_solve as _ufca_fast_solve
 from ssik.subproblems._rotation import rotation_matrix as _rotation_matrix
 
 SOLVER_NAME = "ikgeo.general_6r"
@@ -1066,7 +1067,11 @@ def solve(
         if _native_sols is not None:
             return _native_sols
     T = np.asarray(T_target, dtype=np.float64)
-    candidates = _solve_algebraic(T)
+    # UFCA (#738): every isolated solution of a regular target. None for a
+    # target it reports as degenerate, which the Raghavan-Roth path below
+    # solves.
+    _fast = _ufca_fast_solve(_KB, T, policy.subproblem_numerical)
+    candidates = _solve_algebraic(T) if _fast is None else []
     # Per candidate, whether it may sample a singular continuum
     # (ssik.continuum): set from its Jacobian below.
     _free = [_NOT_FLAGGED] * len(candidates)
@@ -1215,6 +1220,8 @@ def solve(
     # "no in-limits solution exists", so it must not depend on the
     # seed-tolerance / max_solutions filters (a seed filter emptying a
     # non-empty in-limits set is a user preference, not a missing solution).
+    if _fast is not None:
+        solutions = _fast
     _in_limits = _ps_finalize(
         solutions, _KB, respect_limits=respect_limits, T_target=T
     )
