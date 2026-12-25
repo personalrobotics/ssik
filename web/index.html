@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ssik — every answer at once</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+  :root { --paper: #f2eee6; --paper-2: #e6dfd2; --ink: #1d2430; --muted: #7a8190; --ok: #2f5bd3; --bad: #d9573b; }
+  html, body { margin: 0; height: 100%; color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; overflow: hidden;
+    background: radial-gradient(120% 90% at 55% 40%, #fbf9f4 0%, var(--paper) 55%, var(--paper-2) 100%); }
+  #view { position: fixed; inset: 0; }
+  canvas { display: block; }
+  .chrome { position: fixed; pointer-events: none; }
+  .chrome a, .chrome button { pointer-events: auto; }
+
+  header { top: 40px; left: 48px; max-width: 520px; }
+  .eyebrow { font: 500 11px/1 'JetBrains Mono', monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 400 64px/0.98 'Instrument Serif', serif; margin: 14px 0 18px; letter-spacing: -0.015em; }
+  h1 em { color: var(--ok); }
+  .lede { color: #3b4350; max-width: 380px; margin: 0; }
+
+  #tally { top: 40px; right: 48px; text-align: right; }
+  .big { font: 400 96px/0.9 'Instrument Serif', serif; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .cap { font: 500 11px/1 'JetBrains Mono', monospace; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
+  .cap b { color: var(--ok); font-weight: 500; }
+  #timing { font: 400 12px 'JetBrains Mono', monospace; color: var(--muted); margin-top: 18px; }
+  #status { font: italic 400 20px 'Instrument Serif', serif; color: var(--bad); margin-top: 10px; min-height: 26px; }
+  #note { font: italic 400 19px/1.3 'Instrument Serif', serif; color: #3b4350; max-width: 300px; margin: 14px 0 0 auto; }
+  #mode { margin-top: 14px; font: 500 11px 'JetBrains Mono', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  #mode button { border: 0; background: none; padding: 0 0 3px; margin-left: 12px; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--muted); border-bottom: 1px solid transparent; }
+  #mode button.on { color: var(--ink); border-bottom-color: var(--ink); }
+  #elbow { left: 50%; transform: translateX(-50%); bottom: 104px; width: min(420px, 40vw); text-align: center; transition: opacity 0.4s; }
+  #elbow label { display: block; font: 500 10px 'JetBrains Mono', monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  #elbow input { pointer-events: auto; width: 100%; -webkit-appearance: none; appearance: none; background: transparent; height: 22px; cursor: pointer; }
+  #elbow input::-webkit-slider-runnable-track { height: 1px; background: var(--ink); opacity: 0.5; }
+  #elbow input::-moz-range-track { height: 1px; background: var(--ink); opacity: 0.5; }
+  #elbow input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ok); margin-top: -7px; box-shadow: 0 0 0 5px rgba(47,91,211,0.15); }
+  #elbow input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 5px rgba(47,91,211,0.15); }
+  #elbow.off { opacity: 0; } #elbow.off input { pointer-events: none; }
+
+  #arms { left: 48px; bottom: 40px; display: flex; gap: 28px; align-items: baseline; }
+  #arms button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted);
+    font: 400 28px 'Instrument Serif', serif; transition: color 0.2s; }
+  #arms button:hover { color: var(--ink); }
+  #arms button.on { color: var(--ink); text-decoration: underline; text-underline-offset: 8px; text-decoration-thickness: 1px; }
+  #arms button small { font: 500 10px 'JetBrains Mono', monospace; letter-spacing: 0.14em; margin-left: 8px; vertical-align: 6px; }
+
+  footer { right: 48px; bottom: 44px; font: 400 12px 'JetBrains Mono', monospace; color: var(--muted); text-align: right; }
+  footer kbd { font: inherit; color: var(--ink); }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font: italic 400 32px 'Instrument Serif', serif; color: var(--muted); }
+  .hide { opacity: 0; } .chrome { transition: opacity 0.8s; }
+  @media (max-width: 760px) {
+    header { left: 20px; right: 20px; top: 20px; } h1 { font-size: 40px; } .lede { display: none; }
+    #tally { top: auto; bottom: 90px; right: 20px; } .big { font-size: 56px; } #timing, #note { display: none; }
+    #elbow { bottom: 200px; width: 70vw; }
+    #arms { left: 20px; bottom: 24px; gap: 18px; } #arms button { font-size: 22px; }
+    footer { display: none; }
+  }
+</style>
+<script>
+  // Start the big downloads now, in parallel with app.js; app.js picks them up.
+  window.__early = (() => {
+    const key = new URLSearchParams(location.search).get('arm') || 'panda';
+    const get = (url, as) => fetch(url).then((r) => (r.ok ? r[as]() : null)).catch(() => null);
+    return { key, wasm: get('ssik.wasm', 'arrayBuffer'), json: get(`arms/${key}/arm.json`, 'json'), glb: get(`arms/${key}/arm.glb`, 'arrayBuffer') };
+  })();
+</script>
+<link rel="modulepreload" href="ssik.js">
+</head>
+<body>
+<div id="view"></div>
+<div id="loading">Loading…</div>
+<header class="chrome">
+  <div class="eyebrow">ssik · analytical inverse kinematics</div>
+  <h1>Every answer,<br><em>at once.</em></h1>
+  <p class="lede">Grab the hand and move it. Every ghost is another exact way the arm reaches the same pose, solved in closed form, in your browser.</p>
+</header>
+<div id="tally" class="chrome hide">
+  <div class="big" id="n-all">–</div>
+  <div class="cap" id="cap"></div>
+  <div id="mode">show <button data-mode="limits" class="on">within limits</button><button data-mode="all">all branches</button></div>
+  <div id="note"></div>
+  <div id="timing"></div>
+  <div id="status"></div>
+</div>
+<div id="elbow" class="chrome hide off">
+  <label for="elbow-t">Swing the elbow · the hand stays still</label>
+  <input id="elbow-t" type="range" min="0" max="1" step="0.0005" value="0.5">
+</div>
+<nav id="arms" class="chrome hide"></nav>
+<footer class="chrome hide">
+  drag the handle · <kbd>E</kbd> rotate · <kbd>W</kbd> move · <kbd>C</kbd> switch branch · <kbd>A</kbd> all / within limits<br>
+  <span style="color:var(--ok)">●</span> within limits &nbsp; <span style="color:var(--bad)">●</span> outside
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -74,3 +74,6 @@ cpp/gen/*_rr_parity.hpp
 # itself generated from the cpp/gen arm list, so it is not committed either.
 cpp/gen/artifact_gate.hpp
 cpp/gen/*_rr_coeffs.hpp
+
+# Interactive page build tools (web/package.json)
+web/node_modules/
