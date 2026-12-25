@@ -1,11 +1,14 @@
-// Drag an end-effector gizmo; ssik (compiled to WebAssembly) solves
-// IK on every move; MuJoCo (WebAssembly) computes the link poses; three.js draws.
+// Drag an end-effector gizmo; ssik (compiled to WebAssembly) solves IK on every
+// move; kinematics.js places Menagerie's links (checked against MuJoCo at build
+// time); three.js draws. scripts/build_web.py bundles this file.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import loadMujoco from './vendor/mujoco/mujoco.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { geomPoses } from './kinematics.js';
 import loadSsik from './ssik.js';
 
 const ARMS = {
@@ -16,7 +19,17 @@ const MAX_SOL = 256;
 const OK = new THREE.Color('#2f5bd3'), BAD = new THREE.Color('#d9573b');
 const PORCELAIN = new THREE.Color('#f3f0ea'), GRAPHITE = new THREE.Color('#2a2f38');
 
-const [mj, ik] = await Promise.all([loadMujoco(), loadSsik()]);
+// index.html starts fetching ssik.wasm and the first arm before this script loads.
+const early = window.__early ?? {};
+const wasmBytes = await early.wasm;
+const ik = await loadSsik(wasmBytes ? {
+  // Instantiate from the bytes already downloaded, instead of fetching again.
+  instantiateWasm(imports, receive) {
+    WebAssembly.instantiate(wasmBytes, imports).then((r) => receive(r.instance, r.module));
+    return {};
+  },
+} : {});
+const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 // --- three.js scene (MuJoCo is z-up; `world` turns it into three's y-up) ---
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -97,46 +110,45 @@ let cur = null; // the loaded arm
 
 const N_GHOSTS = 8;
 
-// One MuJoCo model per arm (Menagerie's own file). Each solution is drawn by
-// setting its joints, running mj_kinematics, and placing a shared mesh per geom.
+async function fetchArm(key) {
+  if (early.key === key) {
+    const [meta, glb] = await Promise.all([early.json, early.glb]);
+    if (meta && glb) return { meta, glb };
+  }
+  const base = `arms/${key}/`;
+  const [meta, glb] = await Promise.all([
+    fetch(base + 'arm.json').then((r) => r.json()),
+    fetch(base + 'arm.glb').then((r) => r.arrayBuffer()),
+  ]);
+  return { meta, glb };
+}
+
+// One arm: Menagerie's kinematic tree (arm.json) and its visual meshes
+// (arm.glb). Each solution is drawn by placing a shared geometry per geom.
 async function loadArm(key) {
   const t0 = performance.now();
   const arm = ARMS[key];
-  const base = `arms/${key}/`;
-  const meta = await (await fetch(base + 'arm.json')).json();
-  const vfs = new mj.MjVFS();
-  await Promise.all(meta.files.map(async (f) => {
-    vfs.addBuffer(f, new Uint8Array(await (await fetch(base + f)).arrayBuffer()));
-  }));
+  const { meta, glb } = await fetchArm(key);
   const tf = performance.now();
-  const model = mj.MjModel.from_xml_path(meta.model, vfs);
-  vfs.delete();
-  const data = new mj.MjData(model);
-  const jointAdr = meta.joints.map((n) => model.jnt_qposadr[mj.mj_name2id(model, mj.mjtObj.mjOBJ_JOINT.value, n)]);
   const dof = ik._ssik_dof(arm.id);
-  if (jointAdr.length !== dof) throw new Error(`${key}: ${jointAdr.length} joints in arm.json, ssik has ${dof}`);
-
-  const geomCache = new Map();
-  const geoms = [];
-  for (let g = 0; g < model.ngeom; g++) {
-    if (model.geom_group[g] > 2) continue; // Menagerie puts collision geoms in group 3
-    const geometry = makeGeometry(model, g, geomCache);
-    if (geometry) geoms.push({ g, geometry });
-  }
-  const makeCopy = (materialFor, shadow) => geoms.map(({ g, geometry }) => {
-    const mesh = new THREE.Mesh(geometry, materialFor(g));
+  if (meta.joints.length !== dof) throw new Error(`${key}: ${meta.joints.length} joints in arm.json, ssik has ${dof}`);
+  const gltf = await gltfLoader.parseAsync(glb, '');
+  gltf.scene.updateMatrixWorld(true);
+  const meshCache = new Map();
+  const geoms = meta.geoms.map((g) => {
+    const shape = g.mesh ? meshFrom(gltf, g.mesh, meshCache) : primitive(g);
+    return { ...shape, dark: g.dark };
+  });
+  const makeCopy = (materialFor, shadow) => geoms.map((g) => {
+    const mesh = new THREE.Mesh(g.geometry, materialFor(g));
     mesh.matrixAutoUpdate = false;
     mesh.castShadow = shadow;
     mesh.visible = false;
     world.add(mesh);
     return mesh;
   });
-  const solidMeshes = makeCopy((g) => {
-    const m = model.geom_matid[g];
-    const rgba = m >= 0 ? model.mat_rgba.slice(4 * m, 4 * m + 4) : model.geom_rgba.slice(4 * g, 4 * g + 4);
-    // Menagerie's palette, recast: light parts porcelain, dark parts graphite.
-    return 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2] > 0.35 ? solidLight : solidDark;
-  }, true);
+  // Menagerie's palette, recast: light parts porcelain, dark parts graphite.
+  const solidMeshes = makeCopy((g) => (g.dark ? solidDark : solidLight), true);
   const ghosts = Array.from({ length: N_GHOSTS }, () => {
     const material = ghostMaterial();
     return { material, meshes: makeCopy(() => material, false) };
@@ -148,30 +160,30 @@ async function loadArm(key) {
   const T = new THREE.Matrix4().set(...meta.home_T);
   const home = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   T.decompose(home.p, home.q, new THREE.Vector3());
-  console.log(`${key}: fetch ${(tf - t0).toFixed(0)} ms, compile ${(performance.now() - tf).toFixed(0)} ms, ${geoms.length} geoms, ${geomCache.size} meshes`);
-  return { key, arm, meta, model, data, jointAdr, geoms, solidMeshes, ghosts, dof, lo, hi, home, solid: meta.home_q.slice(), all: [] };
+  console.log(`${key}: fetch ${(tf - t0).toFixed(0)} ms, build ${(performance.now() - tf).toFixed(0)} ms, ${geoms.length} geoms, ${meshCache.size} meshes`);
+  return { key, arm, meta, geoms, solidMeshes, ghosts, dof, lo, hi, home, solid: meta.home_q.slice(), all: [] };
 }
 
-function makeGeometry(model, g, cache) {
-  const type = model.geom_type[g];
-  const s = model.geom_size.slice(3 * g, 3 * g + 3);
-  if (type === mj.mjtGeom.mjGEOM_MESH.value) {
-    const id = model.geom_dataid[g];
-    if (cache.has(id)) return cache.get(id);
-    const va = model.mesh_vertadr[id], vn = model.mesh_vertnum[id];
-    const fa = model.mesh_faceadr[id], fn = model.mesh_facenum[id];
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(model.mesh_vert.subarray(3 * va, 3 * (va + vn))), 3));
-    geo.setIndex(Array.from(model.mesh_face.subarray(3 * fa, 3 * (fa + fn))));
-    const smooth = toCreasedNormals(geo, Math.PI / 5);
-    cache.set(id, smooth);
-    return smooth;
+// A mesh node of arm.glb: its geometry with creased normals, and the node's
+// transform (gltfpack's dequantization) to apply before the geom's pose.
+function meshFrom(gltf, name, cache) {
+  if (!cache.has(name)) {
+    const node = gltf.scene.getObjectByName(name);
+    const mesh = node?.isMesh ? node : node?.getObjectByProperty('isMesh', true);
+    if (!mesh) throw new Error(`arm.glb has no mesh ${name}`);
+    cache.set(name, { geometry: toCreasedNormals(mesh.geometry, Math.PI / 5), local: mesh.matrixWorld.clone() });
   }
-  if (type === mj.mjtGeom.mjGEOM_SPHERE.value) return new THREE.SphereGeometry(s[0], 24, 16);
-  if (type === mj.mjtGeom.mjGEOM_CAPSULE.value) return new THREE.CapsuleGeometry(s[0], 2 * s[1], 8, 16).rotateX(Math.PI / 2);
-  if (type === mj.mjtGeom.mjGEOM_CYLINDER.value) return new THREE.CylinderGeometry(s[0], s[0], 2 * s[1], 24).rotateX(Math.PI / 2);
-  if (type === mj.mjtGeom.mjGEOM_BOX.value) return new THREE.BoxGeometry(2 * s[0], 2 * s[1], 2 * s[2]);
-  return null;
+  return cache.get(name);
+}
+
+function primitive({ shape, size: s }) {
+  const geometry = {
+    sphere: () => new THREE.SphereGeometry(s[0], 24, 16),
+    capsule: () => new THREE.CapsuleGeometry(s[0], 2 * s[1], 8, 16).rotateX(Math.PI / 2),
+    cylinder: () => new THREE.CylinderGeometry(s[0], s[0], 2 * s[1], 24).rotateX(Math.PI / 2),
+    box: () => new THREE.BoxGeometry(2 * s[0], 2 * s[1], 2 * s[2]),
+  }[shape]();
+  return { geometry, local: new THREE.Matrix4() };
 }
 
 // Both arms load once and stay in memory; switching only flips visibility.
@@ -229,15 +241,12 @@ function solveAndShow() {
   show(all, reachable);
 }
 
-// Pose the model at q and copy each drawn geom's world pose into `meshes`.
+// Pose the arm at q: each drawn geom's world pose, then its mesh's own transform.
+const pose = new THREE.Matrix4();
 function poseInto(q, meshes) {
-  const qpos = cur.data.qpos;
-  cur.jointAdr.forEach((a, i) => { qpos[a] = q[i]; });
-  mj.mj_kinematics(cur.model, cur.data);
-  const xp = cur.data.geom_xpos, xm = cur.data.geom_xmat;
-  cur.geoms.forEach(({ g }, j) => {
-    const p = 3 * g, r = 9 * g;
-    meshes[j].matrix.set(xm[r], xm[r + 1], xm[r + 2], xp[p], xm[r + 3], xm[r + 4], xm[r + 5], xp[p + 1], xm[r + 6], xm[r + 7], xm[r + 8], xp[p + 2], 0, 0, 0, 1);
+  geomPoses(cur.meta, q).forEach(({ p, R }, j) => {
+    pose.set(R[0], R[1], R[2], p[0], R[3], R[4], R[5], p[1], R[6], R[7], R[8], p[2], 0, 0, 0, 1);
+    meshes[j].matrix.multiplyMatrices(pose, cur.geoms[j].local);
   });
 }
 
@@ -399,9 +408,16 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const first = new URLSearchParams(location.search).get('arm') || 'panda';
+const asked = new URLSearchParams(location.search).get('arm');
+const first = asked in ARMS ? asked : 'panda';
 await select(first);
-for (const k of Object.keys(ARMS)) if (k !== first) getArm(k); // warm the other arm in the background
 document.getElementById('loading').remove();
 for (const el of document.querySelectorAll('.chrome')) el.classList.remove('hide');
-renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => {
+  orbit.update();
+  renderer.render(scene, camera);
+  window.__ready ??= performance.now(); // first interactive frame, for load timing
+});
+// Fetch the other arms once the page is idle, so switching is instant.
+const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 500));
+idle(() => { for (const k of Object.keys(ARMS)) if (k !== first) getArm(k); });

@@ -1,15 +1,20 @@
-// Run the built ssik WebAssembly module on the cases build_web.py writes, so it
-// can compare the answers with the Python prebuilts.
+// Run the built site's ssik WebAssembly module and the page's kinematics on the
+// cases build_web.py writes, so it can compare them with the Python prebuilts
+// and with MuJoCo.
 //
-//   node web/check.mjs <site>/ssik.js <cases.json>
+//   node web/check.mjs <site> <cases.json>
 //
-// cases.json: {"solve": [{"arm": id, "T": [16]}], "charts": [{"T": [16], "q": [7]}]}.
-// Prints {"solve": [[q...]...], "charts": [{"chart", "arcs", "samples"}]} as JSON.
+// cases.json: {"solve": [{"arm": id, "T": [16]}], "charts": [{"T": [16], "q": [7]}],
+//              "kinematics": [{"arm": key, "q": [dof]}]}.
+// Prints {"solve": [[q...]...], "charts": [{"chart", "arcs", "samples"}],
+//         "kinematics": [[{"p", "R"}...]...]} as JSON.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { geomPoses } from './kinematics.js';
 
-const [, , ssikJs, casesPath] = process.argv;
-const { default: loadSsik } = await import(pathToFileURL(ssikJs).href);
+const [, , site, casesPath] = process.argv;
+const { default: loadSsik } = await import(pathToFileURL(join(site, 'ssik.js')).href);
 const ik = await loadSsik();
 const cases = JSON.parse(readFileSync(casesPath, 'utf8'));
 const CAP = 256;
@@ -39,4 +44,10 @@ const charts = cases.charts.map(({ T, q }) => {
   return { chart, arcs, samples };
 });
 
-console.log(JSON.stringify({ solve, charts }));
+const arms = {};
+const kinematics = cases.kinematics.map(({ arm, q }) => {
+  arms[arm] ??= JSON.parse(readFileSync(join(site, 'arms', arm, 'arm.json'), 'utf8'));
+  return geomPoses(arms[arm], q);
+});
+
+console.log(JSON.stringify({ solve, charts, kinematics }));

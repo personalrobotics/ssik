@@ -6,7 +6,7 @@
 <title>ssik — every answer at once</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root { --paper: #f2eee6; --paper-2: #e6dfd2; --ink: #1d2430; --muted: #7a8190; --ok: #2f5bd3; --bad: #d9573b; }
   html, body { margin: 0; height: 100%; color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; overflow: hidden;
@@ -60,17 +60,20 @@
     footer { display: none; }
   }
 </style>
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
+<script>
+  // Start the big downloads now, in parallel with app.js; app.js picks them up.
+  window.__early = (() => {
+    const key = new URLSearchParams(location.search).get('arm') || 'panda';
+    const get = (url, as) => fetch(url).then((r) => (r.ok ? r[as]() : null)).catch(() => null);
+    return { key, wasm: get('ssik.wasm', 'arrayBuffer'), json: get(`arms/${key}/arm.json`, 'json'), glb: get(`arms/${key}/arm.glb`, 'arrayBuffer') };
+  })();
 </script>
+<link rel="modulepreload" href="ssik.js">
 </head>
 <body>
 <div id="view"></div>
 <div id="loading">Loading…</div>
-<header class="chrome hide">
+<header class="chrome">
   <div class="eyebrow">ssik · analytical inverse kinematics</div>
   <h1>Every answer,<br><em>at once.</em></h1>
   <p class="lede">Grab the hand and move it. Every ghost is another exact way the arm reaches the same pose, solved in closed form, in your browser.</p>
