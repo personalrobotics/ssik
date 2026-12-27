@@ -1,0 +1,11 @@
+{
+  "name": "ssik-web",
+  "private": true,
+  "description": "Build tools for the interactive page; scripts/build_web.py runs them.",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "gltfpack": "1.3.0",
+    "three": "0.160.0"
+  }
+}

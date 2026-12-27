@@ -1,0 +1,212 @@
+// The ssik page: drag the hand, and ssik (WebAssembly, through solver.js)
+// solves IK on every move; the viewer (web/viewer/) draws the arm and a ghost
+// per other solution. scripts/build_web.py bundles this file.
+import * as THREE from 'three';
+import { fetchArm, loadArm } from './viewer/arm.js';
+import { createGizmo } from './viewer/gizmo.js';
+import { ghost, graphite, porcelain } from './viewer/materials.js';
+import { createStage } from './viewer/stage.js';
+import { createSolver } from './solver.js';
+import loadSsik from './ssik.js';
+
+const ARMS = {
+  panda: { id: 1, label: 'Panda', tag: '7R' },
+  z1: { id: 0, label: 'Z1', tag: '6R' },
+};
+const N_GHOSTS = 8;
+const OK = new THREE.Color('#2f5bd3'), BAD = new THREE.Color('#d9573b');
+
+// index.html starts fetching ssik.wasm and the first arm before this script loads.
+const early = window.__early ?? {};
+const wasmBytes = await early.wasm;
+const solver = createSolver(await loadSsik(wasmBytes ? {
+  // Instantiate from the bytes already downloaded, instead of fetching again.
+  instantiateWasm(imports, receive) {
+    WebAssembly.instantiate(wasmBytes, imports).then((r) => receive(r.instance, r.module));
+    return {};
+  },
+} : {}));
+
+const stage = createStage(document.getElementById('view'));
+const gizmo = createGizmo(stage);
+gizmo.onChange(() => solveAndShow());
+const solidMaterials = { light: porcelain(), dark: graphite() };
+
+let cur = null; // the arm on show
+
+// One arm: its drawn copies and its ssik state. Loaded once, kept in memory.
+async function loadPageArm(key) {
+  const cfg = ARMS[key];
+  const fetched = early.key === key ? { meta: await early.json, glb: await early.glb } : {};
+  const { meta, glb } = fetched.meta && fetched.glb ? fetched : await fetchArm(`arms/${key}/`);
+  const arm = await loadArm(meta, glb);
+  if (arm.dof !== solver.dof(cfg.id)) throw new Error(`${key}: ${arm.dof} joints in arm.json, ssik has ${solver.dof(cfg.id)}`);
+  const solid = arm.copy(stage.world, (s) => (s.dark ? solidMaterials.dark : solidMaterials.light), { shadow: true });
+  const ghosts = Array.from({ length: N_GHOSTS }, () => {
+    const material = ghost(OK);
+    return { material, copy: arm.copy(stage.world, () => material) };
+  });
+  const home = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  new THREE.Matrix4().set(...meta.home_T).decompose(home.p, home.q, new THREE.Vector3());
+  return { key, cfg, arm, solid, ghosts, ...solver.limits(cfg.id), home, q: meta.home_q.slice(), all: [], chart: null };
+}
+
+const loaded = new Map();
+function getArm(key) {
+  if (!loaded.has(key)) loaded.set(key, loadPageArm(key));
+  return loaded.get(key);
+}
+
+// Joint angles may be off by whole turns; a joint is within its limits if some
+// whole-turn shift of it is.
+const SHIFTS = [0, -1, 1, -2, 2].map((k) => 2 * Math.PI * k);
+const within = (v, i) => v >= cur.lo[i] - 1e-9 && v <= cur.hi[i] + 1e-9;
+const inLimits = (q) => q.every((v, i) => SHIFTS.some((s) => within(v + s, i)));
+const intoLimits = (q) => q.map((v, i) => v + (SHIFTS.find((s) => within(v + s, i)) ?? 0));
+
+let lastMs = 0;
+function solveAndShow() {
+  if (!cur) return;
+  const T = gizmo.targetRowMajor();
+  const t0 = performance.now();
+  const all = solver.solve(cur.cfg.id, T);
+  const nearest = solver.solve(cur.cfg.id, T, { respectLimits: true, seed: cur.q, max: 1 });
+  lastMs = performance.now() - t0;
+  cur.all = all;
+  if (nearest.length) cur.q = nearest[0];
+  if (cur.key === 'panda') solver.panda.charts(T);
+  show(nearest.length > 0);
+}
+
+// Panda: the self-motion chart the solid arm is on, its parameter t (joint 7's
+// angle) and the in-limit arc containing t.
+function solidChart() {
+  if (cur.key !== 'panda') return null;
+  const at = solver.panda.locate(cur.q);
+  if (!at) return null;
+  const arc = solver.panda.arcs(at.chart).find(([lo, hi]) => at.t >= lo - 1e-6 && at.t <= hi + 1e-6) ?? null;
+  return { ...at, arc };
+}
+const chartQ = (chart, t) => {
+  const q = solver.panda.q(chart, t);
+  return q && intoLimits(q); // chart postures come without the whole-turn wrap
+};
+const swings = (chart) => chart?.arc && chart.arc[1] - chart.arc[0] > 1e-3;
+
+// Show every solution ("all") or only what the arm can use ("limits").
+let mode = 'limits';
+
+function ghostPostures() {
+  const k = N_GHOSTS;
+  const spread = (list) => (list.length <= k ? list : Array.from({ length: k }, (_, i) => list[Math.floor((i * list.length) / k)]));
+  if (mode === 'all') return spread(cur.all);
+  if (swings(cur.chart)) {
+    // A fan along the solid arm's own in-limit elbow arc.
+    const [a, b] = cur.chart.arc;
+    return Array.from({ length: k }, (_, i) => chartQ(cur.chart.chart, a + ((b - a) * (i + 0.5)) / k)).filter(Boolean);
+  }
+  return spread(cur.all.filter(inLimits));
+}
+
+const elbow = document.getElementById('elbow');
+const elbowInput = document.getElementById('elbow-t');
+elbowInput.addEventListener('input', () => {
+  const q = cur.chart && chartQ(cur.chart.chart, +elbowInput.value);
+  if (q) { cur.q = q; show(true); }
+});
+
+function show(reachable) {
+  cur.chart = solidChart();
+  cur.solid.pose(cur.q);
+  // A ghost link that sits exactly where the solid arm's does is not drawn: a
+  // ghost shows how it differs.
+  const pick = ghostPostures();
+  cur.ghosts.forEach((g, i) => {
+    if (!pick[i]) return g.copy.hide();
+    g.material.uniforms.color.value.copy(inLimits(pick[i]) ? OK : BAD);
+    g.copy.pose(pick[i]);
+    g.copy.hideShared(cur.solid);
+  });
+  showTally(reachable);
+}
+
+function showTally(reachable) {
+  const { all, chart } = cur;
+  const nIn = all.filter(inLimits).length;
+  const big = document.getElementById('n-all'), cap = document.getElementById('cap'), note = document.getElementById('note');
+  if (cur.key === 'panda') {
+    big.textContent = all.length ? '∞' : '0';
+    const deg = chart?.arc ? Math.round(((chart.arc[1] - chart.arc[0]) * 180) / Math.PI) : null;
+    cap.innerHTML = deg !== null ? `postures hold this pose · <b>${deg}°</b> elbow swing within limits` : 'postures hold this pose';
+    note.textContent = `A seven-joint arm can swing its elbow while the hand holds still. ssik samples that swing: ${all.length} postures here, ${nIn} within the joint limits.`;
+  } else {
+    big.textContent = all.length;
+    cap.innerHTML = `exact solutions · <b>${nIn}</b> within joint limits`;
+    note.textContent = 'The Z1’s shoulder and elbow bend only one way, so most of its exact solutions are out of its reach.';
+  }
+  document.getElementById('timing').textContent = `${lastMs.toFixed(2)} ms per move, in WebAssembly`;
+  document.getElementById('status').textContent = reachable ? '' : 'Out of reach within the joint limits.';
+  elbow.classList.toggle('off', !swings(chart));
+  if (swings(chart)) {
+    elbowInput.min = chart.arc[0];
+    elbowInput.max = chart.arc[1];
+    elbowInput.value = chart.t;
+  }
+}
+
+function setShowMode(m) {
+  mode = m;
+  for (const b of document.querySelectorAll('#mode button')) b.classList.toggle('on', b.dataset.mode === m);
+  if (cur) show(true);
+}
+for (const b of document.querySelectorAll('#mode button')) b.onclick = () => setShowMode(b.dataset.mode);
+
+// Step the solid arm to the next in-limit solution.
+function cycle() {
+  const options = cur.all.filter(inLimits);
+  if (options.length < 2) return;
+  const d = (q) => Math.max(...q.map((v, i) => Math.abs(Math.atan2(Math.sin(v - cur.q[i]), Math.cos(v - cur.q[i])))));
+  const i = options.findIndex((q) => d(q) < 1e-6);
+  cur.q = options[(i + 1) % options.length];
+  show(true);
+}
+
+async function select(key) {
+  const next = await getArm(key);
+  if (cur) {
+    cur.lastTarget = { p: gizmo.target.position.clone(), q: gizmo.target.quaternion.clone() };
+    cur.solid.hide();
+    for (const g of cur.ghosts) g.copy.hide();
+  }
+  cur = next;
+  const t = cur.lastTarget ?? cur.home;
+  gizmo.setTarget(t.p, t.q);
+  for (const b of document.querySelectorAll('#arms button')) b.classList.toggle('on', b.dataset.key === key);
+  history.replaceState(null, '', `?arm=${key}`);
+  solveAndShow();
+  stage.frame(cur.solid.meshes);
+}
+
+addEventListener('keydown', (e) => {
+  if (e.key === 'w') gizmo.controls.setMode('translate');
+  if (e.key === 'e') gizmo.controls.setMode('rotate');
+  if (e.key === 'c') cycle();
+  if (e.key === 'a') setShowMode(mode === 'all' ? 'limits' : 'all');
+});
+for (const [key, arm] of Object.entries(ARMS)) {
+  const b = document.createElement('button');
+  b.innerHTML = `${arm.label}<small>${arm.tag}</small>`;
+  b.dataset.key = key;
+  b.onclick = () => select(key);
+  document.getElementById('arms').appendChild(b);
+}
+
+const asked = new URLSearchParams(location.search).get('arm');
+const first = asked in ARMS ? asked : 'panda';
+await select(first);
+document.getElementById('loading').remove();
+for (const el of document.querySelectorAll('.chrome')) el.classList.remove('hide');
+stage.start(() => { window.__ready = performance.now(); }); // first interactive frame, for load timing
+// Fetch the other arms once the page is idle, so switching is instant.
+const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 500));
+idle(() => { for (const k of Object.keys(ARMS)) if (k !== first) getArm(k); });
