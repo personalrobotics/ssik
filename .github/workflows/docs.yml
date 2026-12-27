@@ -85,6 +85,17 @@ jobs:
           ~/emsdk/emsdk install "$EMSCRIPTEN_VERSION"
           ~/emsdk/emsdk activate "$EMSCRIPTEN_VERSION"
 
+      # MuJoCo for the collision check, built with Emscripten by build_web.py
+      # (several minutes) into a directory named for the MuJoCo and Emscripten
+      # versions and its flags, so a restored cache from an older lock is only
+      # reused when those match.
+      - name: Cache MuJoCo for the browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ssik-web
+          key: mujoco-wasm-${{ env.EMSCRIPTEN_VERSION }}-${{ hashFiles('uv.lock') }}
+          restore-keys: mujoco-wasm-${{ env.EMSCRIPTEN_VERSION }}-
+
       # Only the arms the page shows, at the commit build_web.py pins (it
       # refuses any other).
       - name: Fetch MuJoCo Menagerie

@@ -5,9 +5,9 @@
 //   node web/check.mjs <site> <cases.json>
 //
 // cases.json: {"solve": [{"arm": id, "T": [16]}], "charts": [{"T": [16], "q": [7]}],
-//              "kinematics": [{"arm": key, "q": [dof]}]}.
+//              "kinematics": [{"arm": key, "q": [dof]}], "collision": [{"arm": key, "q": [dof]}]}.
 // Prints {"solve": [[q...]...], "charts": [{"chart", "arcs", "samples", "all"}],
-//         "kinematics": [[{"p", "R"}...]...]} as JSON.
+//         "kinematics": [[{"p", "R"}...]...], "collision": [contacts...]} as JSON.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -38,10 +38,26 @@ const charts = cases.charts.map(({ T, q }) => {
   return { chart: at.chart, arcs, samples, all };
 });
 
+// The collision check (collide.js), on each arm's collision.mjb.
+const { default: loadCollide } = await import(pathToFileURL(join(site, 'collide.js')).href);
+const collide = await loadCollide();
+const colliders = {};
+const collision = (cases.collision ?? []).map(({ arm, q }) => {
+  if (!(arm in colliders)) {
+    const mjb = readFileSync(join(site, 'arms', arm, 'collision.mjb'));
+    const at = collide._malloc(mjb.length);
+    collide.HEAPU8.set(mjb, at);
+    colliders[arm] = { model: collide._collide_load(at, mjb.length), q: collide._malloc(8 * q.length) };
+  }
+  const c = colliders[arm];
+  new Float64Array(collide.HEAPF64.buffer, c.q, q.length).set(q);
+  return collide._collide_count(c.model, c.q);
+});
+
 const arms = {};
 const kinematics = cases.kinematics.map(({ arm, q }) => {
   arms[arm] ??= JSON.parse(readFileSync(join(site, 'arms', arm, 'arm.json'), 'utf8'));
   return geomPoses(arms[arm], q);
 });
 
-console.log(JSON.stringify({ solve, charts, kinematics }));
+console.log(JSON.stringify({ solve, charts, kinematics, collision }));
