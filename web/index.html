@@ -22,7 +22,7 @@
      the larger of the free band and the free column between the text (auto),
      between the header and the bottom panel (stacked), or between the left
      column and the right panel (side). */
-  :root { --paper: #f2eee6; --paper-2: #e6dfd2; --ink: #1d2430; --muted: #7a8190; --ok: #2f5bd3; --bad: #d9573b; --frame: full; }
+  :root { --paper: #f2eee6; --paper-2: #e6dfd2; --ink: #1d2430; --muted: #7a8190; --ok: #2f5bd3; --bad: #d9573b; --col: #c8962e; --frame: full; }
   html, body { margin: 0; height: 100%; color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; overflow: hidden;
     overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
     background: radial-gradient(120% 90% at 55% 40%, #fbf9f4 0%, var(--paper) 55%, var(--paper-2) 100%); }
@@ -42,7 +42,7 @@
   .links a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--ink); padding-bottom: 2px; margin-right: 20px; white-space: nowrap; }
   .links a:hover { color: var(--ok); border-bottom-color: var(--ok); }
 
-  #tally { top: 40px; right: 48px; text-align: right; }
+  #tally { top: 40px; right: 48px; text-align: right; max-width: 480px; }
   .big { font: 400 96px/0.9 'Instrument Serif', serif; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .cap { font: 500 11px/1.5 'JetBrains Mono', monospace; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
   .cap b { color: var(--ok); font-weight: 500; }
@@ -78,7 +78,8 @@
   footer { right: 48px; bottom: 44px; font: 400 12px 'JetBrains Mono', monospace; color: var(--muted); text-align: right; }
   footer kbd { font: inherit; color: var(--ink); }
   footer .touch { display: none; }
-  .dot-ok { color: var(--ok); } .dot-bad { color: var(--bad); }
+  .dot-ok { color: var(--ok); } .dot-bad { color: var(--bad); } .dot-col { color: var(--col); }
+  body:not([data-collision=on]) .legend .col { display: none; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; font: italic 400 32px 'Instrument Serif', serif; color: var(--muted); }
   .hide { opacity: 0; } .chrome { transition: opacity 0.8s; }
 
@@ -86,6 +87,7 @@
   @media (hover: none) and (pointer: coarse) {
     #tools { display: flex; }
     footer .keys { display: none; } footer .touch { display: block; }
+    footer { max-width: 240px; } /* leave room for the buttons beside it */
     #elbow input { height: 40px; }
     /* Finger-sized hit areas without moving anything. */
     .links a, #mode button, #arms button { position: relative; }
@@ -132,7 +134,7 @@
     #tools { grid-area: tools; }
     footer { grid-area: foot; text-align: left; font-size: 11px; }
     footer .keys { display: none; }
-    body:not([data-mode=all]) footer .legend { display: none; }
+    body:not([data-mode=all]):not([data-collision=on]) footer .legend { display: none; }
     body[data-arm=z1] #elbow { display: none; }
   }
   @media (max-width: 430px) and (min-height: 501px) {
@@ -171,7 +173,7 @@
     #tools { grid-area: tools; justify-content: flex-end; }
     footer { grid-area: foot; font-size: 11px; }
     footer .keys { display: none; }
-    body:not([data-mode=all]) footer .legend { display: none; }
+    body:not([data-mode=all]):not([data-collision=on]) footer .legend { display: none; }
     body[data-arm=z1] #elbow { display: none; }
   }
 </style>
@@ -198,7 +200,7 @@
   <div id="tally" class="chrome hide">
     <div class="big" id="n-all">–</div>
     <div class="cap" id="cap"></div>
-    <div id="mode"><span class="show-label">show</span> <button data-mode="limits" class="on">within limits</button><button data-mode="all">all branches</button></div>
+    <div id="mode"><span class="show-label">show</span> <button data-mode="all">all branches</button><button data-mode="limits" class="on">within limits</button><button data-mode="free">collision-free</button></div>
     <div id="note"></div>
     <div id="timing"></div>
     <div id="status"></div>
@@ -213,9 +215,9 @@
     <button data-tool="next" title="Next solution within limits">Next ↻</button>
   </div>
   <footer class="chrome hide">
-    <div class="keys">drag the handle · <kbd>E</kbd> rotate · <kbd>W</kbd> move · <kbd>C</kbd> switch branch · <kbd>A</kbd> all / within limits</div>
+    <div class="keys">drag the handle · <kbd>E</kbd> rotate · <kbd>W</kbd> move · <kbd>C</kbd> switch branch · <kbd>A</kbd> all / within limits · <kbd>F</kbd> collision-free</div>
     <div class="touch">drag the handle · pinch to zoom</div>
-    <div class="legend"><span class="dot-ok">●</span> within limits &nbsp; <span class="dot-bad">●</span> outside</div>
+    <div class="legend"><span class="dot-ok">●</span> within limits &nbsp; <span class="dot-bad">●</span> outside<span class="col"> &nbsp; <span class="dot-col">●</span> in collision</span></div>
   </footer>
 </div>
 <script type="module" src="app.js"></script>

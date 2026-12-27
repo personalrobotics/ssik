@@ -3,6 +3,7 @@
 // per other solution. scripts/build_web.py bundles this file.
 import * as THREE from 'three';
 import { fetchArm, loadArm } from './viewer/arm.js';
+import { loadCollider } from './viewer/collision.js';
 import { createGizmo } from './viewer/gizmo.js';
 import { ghost, graphite, porcelain } from './viewer/materials.js';
 import { createStage } from './viewer/stage.js';
@@ -16,7 +17,7 @@ const ARMS = {
 // Ghost copies per arm: the Z1's every IK branch, or the Panda's samples of
 // its elbow swing (see ghostPostures).
 const N_GHOSTS = { panda: 48, z1: 16 };
-const OK = new THREE.Color('#2f5bd3'), BAD = new THREE.Color('#d9573b');
+const OK = new THREE.Color('#2f5bd3'), BAD = new THREE.Color('#d9573b'), COLLIDES = new THREE.Color('#c8962e');
 
 // index.html starts fetching ssik.wasm and the first arm before this script loads.
 const early = window.__early ?? {};
@@ -37,6 +38,29 @@ if (touch) gizmo.controls.setSize(0.85); // a bigger handle for a finger
 const solidMaterials = { light: porcelain(), dark: graphite() };
 
 let cur = null; // the arm on show
+
+// The collision check (MuJoCo, ~290 KB) loads the first time someone picks
+// "collision-free", then stays; each arm's collision model loads with it.
+let collider = null, colliderLoading = null;
+function useCollider() {
+  colliderLoading ??= loadCollider('./collide.js').then((c) => {
+    collider = c;
+    document.body.dataset.collision = 'on';
+    attachChecker(cur);
+  }).catch((err) => {
+    console.error(err);
+    colliderLoading = null;
+    document.getElementById('status').textContent = 'The collision check could not load.';
+  });
+}
+function attachChecker(arm) {
+  if (!collider || !arm || arm.checking) return;
+  arm.checking = fetch(`arms/${arm.key}/collision.mjb`).then((r) => r.arrayBuffer()).then((mjb) => {
+    arm.checker = collider.add(mjb);
+    if (arm === cur) solveAndShow();
+  });
+}
+const collides = (q) => !!cur.checker?.collides(q);
 
 // One arm: its drawn copies and its ssik state. Loaded once, kept in memory.
 async function loadPageArm(key) {
@@ -74,10 +98,13 @@ function solveAndShow() {
   const T = gizmo.targetRowMajor();
   const t0 = performance.now();
   const all = solver.solve(cur.cfg.id, T);
-  const nearest = solver.solve(cur.cfg.id, T, { respectLimits: true, seed: cur.q, max: 1 });
+  // In "collision-free", the nearest in-limit solution that is also collision-free.
+  const choose = mode === 'free' && cur.checker;
+  const nearest = solver.solve(cur.cfg.id, T, { respectLimits: true, seed: cur.q, max: choose ? -1 : 1 });
   lastMs = performance.now() - t0;
   cur.all = all;
-  if (nearest.length) cur.q = nearest[0];
+  cur.noFree = choose && nearest.length > 0 && nearest.every(collides);
+  if (nearest.length) cur.q = (choose && nearest.find((q) => !collides(q))) || nearest[0];
   if (cur.key === 'panda') {
     // Each branch of the elbow swing and where it exists. (Its exact in-limit
     // arcs cost ~13 ms a branch, too slow to redo every move for all of them.)
@@ -102,13 +129,16 @@ const chartQ = (chart, t) => {
 };
 const swings = (chart) => chart?.arc && chart.arc[1] - chart.arc[0] > 1e-3;
 
-// Show every solution ("all") or only what the arm can use ("limits").
+// Show every solution ("all"), those within the joint limits ("limits"), or
+// those that are also free of self-collision ("free"): each a subset of the last.
 let mode = 'limits';
+const shown = (q, ok = inLimits(q)) => mode === 'all' || (ok && (mode === 'limits' || !collides(q)));
 
 // The Panda's ghosts: its elbow swing sampled on a fine grid of t (joint 7's
 // angle) along every branch, each posture checked against the limits. "All
 // branches" shows every m-th grid point; "within limits" shows those of them
-// that are within the limits, so it is exactly the all-branches set filtered.
+// that are within the limits, so it is exactly the all-branches set filtered,
+// and "collision-free" filters those again.
 // An in-limit stretch that no m-th point lands on gets its middle point, in
 // both views. m gives about FAN ghosts within limits and at most MAX_FAN in all.
 const FINE = 192, FAN = 8, MAX_FAN = 24;
@@ -145,14 +175,14 @@ function swingSamples() {
       }
     }
   }
-  return [...picked].filter((p) => mode === 'all' || p.ok).map((p) => p.q);
+  return [...picked].filter((p) => shown(p.q, p.ok)).map((p) => p.q);
 }
 
 function ghostPostures() {
   const k = cur.ghosts.length;
   const spread = (list) => (list.length <= k ? list : Array.from({ length: k }, (_, i) => list[Math.floor((i * list.length) / k)]));
   if (cur.key === 'panda') return spread(swingSamples());
-  return spread(mode === 'all' ? cur.all : cur.all.filter(inLimits));
+  return spread(cur.all.filter((q) => shown(q)));
 }
 
 const elbow = document.getElementById('elbow');
@@ -170,7 +200,7 @@ function show(reachable) {
   const pick = ghostPostures();
   cur.ghosts.forEach((g, i) => {
     if (!pick[i]) return g.copy.hide();
-    g.material.uniforms.color.value.copy(inLimits(pick[i]) ? OK : BAD);
+    g.material.uniforms.color.value.copy(!inLimits(pick[i]) ? BAD : collides(pick[i]) ? COLLIDES : OK);
     g.copy.pose(pick[i]);
     g.copy.hideShared(cur.solid);
   });
@@ -180,19 +210,27 @@ function show(reachable) {
 function showTally(reachable) {
   const { all, chart } = cur;
   const nIn = all.filter(inLimits).length;
+  const nFree = cur.checker ? all.filter((q) => inLimits(q) && !collides(q)).length : null;
+  const free = nFree === null ? '' : ` · <b>${nFree}</b> collision-free`;
   const big = document.getElementById('n-all'), cap = document.getElementById('cap'), note = document.getElementById('note');
   if (cur.key === 'panda') {
     big.textContent = all.length ? '∞' : '0';
     const deg = chart?.arc ? Math.round(((chart.arc[1] - chart.arc[0]) * 180) / Math.PI) : null;
     cap.innerHTML = deg !== null ? `postures hold this pose · <b>${deg}°</b> elbow swing within limits` : 'postures hold this pose';
-    note.textContent = `A seven-joint arm can swing its elbow while the hand holds still. ssik samples that swing: ${all.length} postures here, ${nIn} within the joint limits.`;
+    const freeNote = nFree === null ? '' : `, ${nFree} of them free of self-collision`;
+    note.textContent = `A seven-joint arm can swing its elbow while the hand holds still. ssik samples that swing: ${all.length} postures here, ${nIn} within the joint limits${freeNote}.`;
   } else {
     big.textContent = all.length;
-    cap.innerHTML = `exact solutions · <b>${nIn}</b> within joint limits`;
+    cap.innerHTML = `exact solutions · <b>${nIn}</b> within joint limits${free}`;
     note.textContent = 'The Z1’s shoulder and elbow bend only one way, so most of its exact solutions are out of its reach.';
   }
   document.getElementById('timing').textContent = `${lastMs.toFixed(2)} ms per move, in WebAssembly`;
-  document.getElementById('status').textContent = reachable ? '' : 'Out of reach within the joint limits.';
+  document.getElementById('status').textContent =
+    !reachable ? 'Out of reach within the joint limits.'
+    : mode === 'free' && !cur.checker ? 'Loading the collision check…'
+    : mode === 'free' && cur.noFree ? 'No collision-free solution here.'
+    : collides(cur.q) ? 'This posture collides with itself.'
+    : '';
   elbow.classList.toggle('off', !swings(chart));
   if (swings(chart)) {
     elbowInput.min = chart.arc[0];
@@ -203,15 +241,16 @@ function showTally(reachable) {
 
 function setShowMode(m) {
   mode = m;
+  if (m === 'free') useCollider();
   document.body.dataset.mode = m;
   for (const b of document.querySelectorAll('#mode button')) b.classList.toggle('on', b.dataset.mode === m);
-  if (cur) show(true);
+  if (cur) solveAndShow(); // re-solve: the solid arm's choice depends on the view
 }
 for (const b of document.querySelectorAll('#mode button')) b.onclick = () => setShowMode(b.dataset.mode);
 
-// Step the solid arm to the next in-limit solution.
+// Step the solid arm to the next solution the view allows (never one outside the limits).
 function cycle() {
-  const options = cur.all.filter(inLimits);
+  const options = cur.all.filter((q) => inLimits(q) && shown(q));
   if (options.length < 2) return;
   const d = (q) => Math.max(...q.map((v, i) => Math.abs(Math.atan2(Math.sin(v - cur.q[i]), Math.cos(v - cur.q[i])))));
   const i = options.findIndex((q) => d(q) < 1e-6);
@@ -228,6 +267,7 @@ async function select(key) {
   }
   cur = next;
   document.body.dataset.arm = key;
+  attachChecker(cur);
   const t = cur.lastTarget ?? cur.home;
   gizmo.setTarget(t.p, t.q);
   for (const b of document.querySelectorAll('#arms button')) b.classList.toggle('on', b.dataset.key === key);
@@ -298,6 +338,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'e') setTool('rotate');
   if (e.key === 'c') cycle();
   if (e.key === 'a') setShowMode(mode === 'all' ? 'limits' : 'all');
+  if (e.key === 'f') setShowMode(mode === 'free' ? 'limits' : 'free');
 });
 for (const [key, arm] of Object.entries(ARMS)) {
   const b = document.createElement('button');

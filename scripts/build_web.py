@@ -9,7 +9,13 @@ The page is two layers, so the viewer can be reused without ssik:
   no ssik code. web_arm.py exports an arm (``arms/<key>/arm.json``, its
   kinematic tree and drawn geoms, and ``arms/<key>/arm.glb``, its meshes
   simplified to 25% and compressed by gltfpack); web/viewer/kinematics.js
-  poses it the way MuJoCo would, so the page needs no MuJoCo at runtime.
+  poses it the way MuJoCo would, so the page needs no MuJoCo to draw.
+  For the collision-free view, web_arm.py also writes
+  ``arms/<key>/collision.mjb`` (the model with only its collision geoms), and
+  web/mujoco_collide.cc is linked against MuJoCo, built with Emscripten from
+  the release matching the Python mujoco and cached under ~/.cache/ssik-web,
+  into ``collide.js`` / ``collide.wasm``; web/viewer/collision.js loads them
+  when that view is first picked.
 - web/app.js, web/solver.js and web/ssik_web.cc: the ssik page. ssik_web.cc
   and the generated headers in cpp/gen are compiled with em++ (Emscripten)
   against the pinned Eigen into ``ssik.js`` / ``ssik.wasm``; solver.js wraps
@@ -30,19 +36,26 @@ The build then checks, under Node:
   in-limit arcs) to 1e-6;
 - web/viewer/kinematics.js against MuJoCo: every drawn geom's world pose to
   1e-9 on seeded random configurations;
+- collide.wasm against Python MuJoCo on the full Menagerie model: the same
+  number of penetrating contacts at every one of N_COLLIDE random in-limit
+  postures per arm, of which at least MIN_COLLIDING must collide;
 - the first-view download (page, bundle, ssik, one arm, fonts) against a gzip
   budget.
 
 The result is written to ``<dir>/check.json``; any failure exits non-zero.
-Needs em++, node and npm on PATH.
+Needs em++, emcmake, cmake, git, node and npm on PATH; the first build compiles
+MuJoCo (a few minutes).
 """
 
 from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import importlib
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -87,6 +100,10 @@ EXPORTS = [
 FK_TOL = 1e-9
 ARC_TOL = 1e-6
 N_CHECK = 20
+# Random in-limit postures per arm for the collision check, and the share of
+# them that must collide for the check to mean anything.
+N_COLLIDE = 2000
+MIN_COLLIDING = 0.01
 # Gzipped bytes the page needs before its first interactive frame.
 FIRST_VIEW_BUDGET = 600_000
 # The page's fonts, self-hosted from the pinned Fontsource packages (latin
@@ -126,6 +143,7 @@ def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, li
     }
     gltfpack = WEB / "node_modules/.bin/gltfpack"
     drawn = web_arm.export_arm(model, mfk.joints, out / "arms" / key, gltfpack, extra)
+    web_arm.export_collision(menagerie / rel, mfk.joints, out / "arms" / key)
     return model, mfk.joints, drawn
 
 
@@ -160,6 +178,61 @@ def compile_wasm(out: Path) -> None:
     ]  # fmt: skip
     subprocess.run(cmd, check=True)
     print(f"ssik.wasm: {(out / 'ssik.wasm').stat().st_size / 1e3:.0f} KB")
+
+
+# MuJoCo for the collision check, built with Emscripten from the release that
+# matches the Python mujoco (collision.mjb files are tied to a version). The
+# static libraries are cached under CACHE, keyed by MuJoCo and Emscripten
+# versions and these flags; link-time optimisation then keeps only what
+# web/mujoco_collide.cc reaches.
+CACHE = Path(os.environ.get("SSIK_WEB_CACHE", Path.home() / ".cache/ssik-web"))
+MUJOCO_FLAGS = [
+    "-DCMAKE_BUILD_TYPE=MinSizeRel", "-DBUILD_SHARED_LIBS=OFF",
+    "-DMUJOCO_BUILD_TESTS_WASM=OFF", "-DMUJOCO_WASM_THREADS=OFF", "-DMUJOCO_BUILD_STUDIO=OFF",
+    "-DCMAKE_C_FLAGS=-Oz -flto", "-DCMAKE_CXX_FLAGS=-Oz -flto",
+]  # fmt: skip
+
+
+def mujoco_wasm() -> Path:
+    """MuJoCo's source and static libraries for Emscripten, built once per key."""
+    em = subprocess.run(["em++", "--version"], check=True, capture_output=True, text=True)
+    found = re.search(r"\) (\d+\.\d+\.\d+)", em.stdout)
+    if not found:
+        raise SystemExit(f"cannot read the Emscripten version from: {em.stdout.splitlines()[0]}")
+    em_version = found.group(1)
+    flags = hashlib.sha256("\n".join(MUJOCO_FLAGS).encode()).hexdigest()[:8]
+    root = CACHE / f"mujoco-{mujoco.__version__}-em{em_version}-{flags}"
+    if (root / "built").exists():
+        return root
+    print(f"Building MuJoCo {mujoco.__version__} with Emscripten {em_version} into {root}")
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    repo = "https://github.com/google-deepmind/mujoco.git"
+    clone = ["git", "clone", "-q", "--depth", "1", "--branch", mujoco.__version__, repo]
+    subprocess.run([*clone, str(root / "src")], check=True)
+    cmake = ["emcmake", "cmake", "-S", str(root / "src"), "-B", str(root / "build")]
+    subprocess.run([*cmake, *MUJOCO_FLAGS], check=True, capture_output=True)
+    jobs = str(os.cpu_count() or 2)
+    build = ["cmake", "--build", str(root / "build"), "--target", "mujoco", "-j", jobs]
+    subprocess.run(build, check=True, capture_output=True)
+    (root / "built").write_text(mujoco.__version__ + "\n")
+    return root
+
+
+def compile_collide(out: Path) -> None:
+    """Link web/mujoco_collide.cc into collide.js / collide.wasm."""
+    root = mujoco_wasm()
+    libs = sorted(str(p) for p in (root / "build/lib").glob("*.a"))
+    cmd = [
+        "em++", "-std=c++17", "-Oz", "-flto", "-DNDEBUG", "-I", str(root / "src/include"),
+        str(WEB / "mujoco_collide.cc"), *libs, "-o", str(out / "collide.js"),
+        "-sMODULARIZE", "-sEXPORT_ES6", "-sEXPORT_NAME=loadCollide", "-sALLOW_MEMORY_GROWTH",
+        "-sENVIRONMENT=web,node", "-sFILESYSTEM=0",
+        "-sEXPORTED_FUNCTIONS=_collide_load,_collide_count,_malloc,_free",
+        "-sEXPORTED_RUNTIME_METHODS=HEAPF64,HEAPU8",
+    ]  # fmt: skip
+    subprocess.run(cmd, check=True)
+    print(f"collide.wasm: {(out / 'collide.wasm').stat().st_size / 1e3:.0f} KB")
 
 
 def same_branches(py: list, wasm: list[dict]) -> bool:
@@ -221,6 +294,16 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
             cases["kinematics"].append({"arm": key, "q": q.tolist()})
             kin_expect.append(web_arm.geom_poses(model, joints, drawn, q))
 
+    cases["collision"] = []
+    collide_expect = []
+    for key, (model, joints, _) in kin.items():
+        limited = model.jnt_limited[joints].astype(bool)
+        lo = np.where(limited, model.jnt_range[joints, 0], -np.pi)
+        hi = np.where(limited, model.jnt_range[joints, 1], np.pi)
+        for q in rng.uniform(lo, hi, (N_COLLIDE, len(joints))):
+            cases["collision"].append({"arm": key, "q": q.tolist()})
+            collide_expect.append((key, web_arm.penetrations(model, joints, q)))
+
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "cases.json"
         path.write_text(json.dumps(cases))
@@ -256,6 +339,15 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
     for (xpos, xmat), poses in zip(kin_expect, got["kinematics"], strict=True):
         p, r = np.array([g["p"] for g in poses]), np.array([g["R"] for g in poses])
         worst_kin = max(worst_kin, float(np.abs(p - xpos).max()), float(np.abs(r - xmat).max()))
+    got_collision = got["collision"]
+    collide_mismatch = sum(n != g for (_, n), g in zip(collide_expect, got_collision, strict=True))
+    colliding = {key: sum(n > 0 for k, n in collide_expect if k == key) for key in kin}
+
+    def gz(*files: str) -> int:
+        return sum(len(gzip.compress((out / f).read_bytes(), 9)) for f in files)
+
+    collision_bytes = {"collide": gz("collide.js", "collide.wasm")}
+    collision_bytes |= {key: gz(f"arms/{key}/collision.mjb") for key in ARMS}
     first_view = {
         key: sum(
             len(gzip.compress((out / f).read_bytes(), 9))
@@ -281,6 +373,10 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
         "chart_samples": samples,
         "chart_worst_fk": worst_chart_fk,
         "chart_branch_mismatches": branch_mismatch,
+        "collision_configs": len(collide_expect),
+        "collision_mismatches": collide_mismatch,
+        "collision_colliding": colliding,
+        "collision_gzip_bytes": collision_bytes,
         "kinematics_configs": len(kin_expect),
         "kinematics_worst": worst_kin,
         "first_view_gzip_bytes": first_view,
@@ -289,7 +385,8 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
     report["pass"] = (
         count_mismatch == 0 and worst_fk < FK_TOL and unlocated == 0
         and arc_mismatch == 0 and worst_chart_fk < FK_TOL and worst_kin < FK_TOL
-        and branch_mismatch == 0
+        and branch_mismatch == 0 and collide_mismatch == 0
+        and min(colliding.values()) >= MIN_COLLIDING * N_COLLIDE
         and max(first_view.values()) <= FIRST_VIEW_BUDGET
     )  # fmt: skip
     return report
@@ -319,6 +416,7 @@ def main() -> None:
     bundle(out)
     kin = {key: export_arm(key, args.menagerie, out) for key in ARMS}
     compile_wasm(out)
+    compile_collide(out)
     report = check_site(out, kin)
     (out / "check.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report, indent=1))

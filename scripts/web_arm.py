@@ -16,6 +16,11 @@ web/viewer/. scripts/build_web.py is its ssik user.
 - whatever the caller adds through ``extra`` (ssik adds its tool offset and a
   home pose).
 
+``collision.mjb`` (export_collision) is the model with only its collision
+geoms, compiled, for the page's collision check: MuJoCo's own collision
+pipeline, so the model's contype/conaffinity, excludes and parent filtering
+all apply. penetrations() is the reference it must match.
+
 ``arm.glb`` holds one node per MuJoCo mesh, in the mesh's own frame, simplified
 and compressed by gltfpack. The viewer's kinematics are only correct for a tree
 of hinge joints, so export_arm refuses any other joint; check them against
@@ -144,3 +149,44 @@ def geom_poses(
     data.qpos[[int(model.jnt_qposadr[j]) for j in joints]] = q
     mujoco.mj_kinematics(model, data)
     return data.geom_xpos[drawn].copy(), data.geom_xmat[drawn].copy()
+
+
+def export_collision(xml: Path, joints: list[int], out: Path) -> Path:
+    """Write out/collision.mjb: the model at xml with only its collision geoms.
+
+    Drawn-only geoms (contype and conaffinity both 0), the meshes only they
+    use, textures and materials are removed; everything else, joints and
+    collision filtering included, is kept. joints are the arm's MuJoCo joint
+    ids in the order of its q, which must also be its qpos order.
+    """
+    spec = mujoco.MjSpec.from_file(str(xml))
+    used = set()
+    for g in list(spec.geoms):
+        if g.contype == 0 and g.conaffinity == 0:
+            spec.delete(g)
+        elif g.type == mujoco.mjtGeom.mjGEOM_MESH:
+            used.add(g.meshname)
+    for mesh in list(spec.meshes):
+        if mesh.name not in used:
+            spec.delete(mesh)
+    for item in [*spec.textures, *spec.materials]:
+        spec.delete(item)
+    model = spec.compile()
+    if [int(model.jnt_qposadr[j]) for j in joints] != list(range(len(joints))) or model.nq != len(
+        joints
+    ):
+        raise SystemExit(f"{xml}: the collision model's qpos is not the arm's q in order")
+    path = out / "collision.mjb"
+    mujoco.mj_saveModel(model, str(path), None)
+    return path
+
+
+def penetrations(model: mujoco.MjModel, joints: list[int], q: np.ndarray) -> int:
+    """How many of MuJoCo's contacts penetrate (dist < 0) at q: the reference
+    the page's collision check must match."""
+    data = mujoco.MjData(model)
+    data.qpos[[int(model.jnt_qposadr[j]) for j in joints]] = q
+    mujoco.mj_kinematics(model, data)
+    mujoco.mj_comPos(model, data)
+    mujoco.mj_collision(model, data)
+    return int(sum(c.dist < 0 for c in data.contact[: data.ncon]))
