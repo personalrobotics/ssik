@@ -41,11 +41,13 @@ export function createSolver(ik) {
   }
 
   // The Panda's self-motion: one chart set at a time, for the last target
-  // given to charts(T). A chart's parameter t is joint 7's angle.
+  // given to charts(T). A chart is one branch of the elbow swing; its
+  // parameter t is joint 7's angle.
   const panda = {
+    // Build the charts for T; returns how many there are.
     charts(T) {
       heap().set(T, T_OFF);
-      ik._ssik_panda_charts(at(T_OFF));
+      return ik._ssik_panda_charts(at(T_OFF));
     },
     // The chart q lies on and q's parameter there, or null.
     locate(q) {
@@ -53,7 +55,12 @@ export function createSolver(ik) {
       const chart = ik._ssik_panda_locate(at(Q_OFF), at(LO_OFF));
       return chart < 0 ? null : { chart, t: heap()[LO_OFF] };
     },
-    // The chart's in-limit arcs, as [lo, hi] pairs of t.
+    // Where the chart's branch exists, as [lo, hi] pairs of t.
+    domain(chart) {
+      const n = ik._ssik_panda_domain(chart, at(OUT_OFF), MAX_ARCS);
+      return Array.from({ length: n }, (_, i) => read(OUT_OFF + 2 * i, 2));
+    },
+    // The chart's in-limit arcs, as [lo, hi] pairs of t (inside its domain).
     arcs(chart) {
       const n = ik._ssik_panda_in_limits(chart, at(OUT_OFF), MAX_ARCS);
       return Array.from({ length: n }, (_, i) => read(OUT_OFF + 2 * i, 2));
