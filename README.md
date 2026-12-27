@@ -1244,15 +1244,15 @@ A failure to recover a reachable pose, the loss of a valid branch, or an FK-inco
 
 ## Documentation
 
-Full docs site: **<https://personalrobotics.github.io/ssik/>**
+Full docs site: **<https://personalrobotics.github.io/ssik/docs/>**
 
-- [Quickstart](https://personalrobotics.github.io/ssik/quickstart/): install, prebuilts, trajectory tracking, explain mode
-- [Setting up your robot](https://personalrobotics.github.io/ssik/setting_up_your_robot/): URDF readiness, `--base`/`--ee` selection, tool baking, verification
-- [Arm coverage](https://personalrobotics.github.io/ssik/arm_coverage/): per-arm fixtures, speeds, FK floors
-- [Architecture](https://personalrobotics.github.io/ssik/architecture/): solver tier catalog, dispatch flow, algorithmic lineage
-- [API reference](https://personalrobotics.github.io/ssik/api/): `Manipulator`, `Solution`, `Diagnostic`, `TolerancePolicy`
-- [Teleoperation](https://personalrobotics.github.io/ssik/teleop/): wiring a device to `ssik.Tracker`, calibrating a mounted arm, the clutch, handling each status
-- [Semver policy](https://personalrobotics.github.io/ssik/semver_policy/): what's public, what counts as breaking
+- [Quickstart](https://personalrobotics.github.io/ssik/docs/quickstart/): install, prebuilts, trajectory tracking, explain mode
+- [Setting up your robot](https://personalrobotics.github.io/ssik/docs/setting_up_your_robot/): URDF readiness, `--base`/`--ee` selection, tool baking, verification
+- [Arm coverage](https://personalrobotics.github.io/ssik/docs/arm_coverage/): per-arm fixtures, speeds, FK floors
+- [Architecture](https://personalrobotics.github.io/ssik/docs/architecture/): solver tier catalog, dispatch flow, algorithmic lineage
+- [API reference](https://personalrobotics.github.io/ssik/docs/api/): `Manipulator`, `Solution`, `Diagnostic`, `TolerancePolicy`
+- [Teleoperation](https://personalrobotics.github.io/ssik/docs/teleop/): wiring a device to `ssik.Tracker`, calibrating a mounted arm, the clutch, handling each status
+- [Semver policy](https://personalrobotics.github.io/ssik/docs/semver_policy/): what's public, what counts as breaking
 - [CONTRIBUTING.md](CONTRIBUTING.md): repo layout, dev setup, testing discipline
 
 ## Related libraries
