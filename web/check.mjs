@@ -1,6 +1,6 @@
-// Run the built site's ssik WebAssembly module and the page's kinematics on the
-// cases build_web.py writes, so it can compare them with the Python prebuilts
-// and with MuJoCo.
+// Run the built site's ssik WebAssembly module (through solver.js, as the page
+// does) and the viewer's kinematics on the cases build_web.py writes, so it can
+// compare them with the Python prebuilts and with MuJoCo.
 //
 //   node web/check.mjs <site> <cases.json>
 //
@@ -11,37 +11,29 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { geomPoses } from './kinematics.js';
+import { createSolver } from './solver.js';
+import { geomPoses } from './viewer/kinematics.js';
 
 const [, , site, casesPath] = process.argv;
 const { default: loadSsik } = await import(pathToFileURL(join(site, 'ssik.js')).href);
-const ik = await loadSsik();
+const solver = createSolver(await loadSsik());
 const cases = JSON.parse(readFileSync(casesPath, 'utf8'));
-const CAP = 256;
-const p = ik._malloc(8 * (64 + CAP * 7));
-const heap = () => new Float64Array(ik.HEAPF64.buffer, p, 64 + CAP * 7);
 
-const solve = cases.solve.map(({ arm, T }) => {
-  heap().set(T, 0);
-  const n = ik._ssik_solve(arm, p, 0, 0, -1, p + 8 * 64, CAP);
-  const dof = ik._ssik_dof(arm);
-  return Array.from({ length: n }, (_, i) => Array.from(heap().subarray(64 + dof * i, 64 + dof * (i + 1))));
-});
+const solve = cases.solve.map(({ arm, T }) => solver.solve(arm, T));
 
 const charts = cases.charts.map(({ T, q }) => {
-  heap().set(T, 0);
-  ik._ssik_panda_charts(p);
-  heap().set(q, 16);
-  const chart = ik._ssik_panda_locate(p + 8 * 16, p + 8 * 23);
-  const n = chart < 0 ? 0 : ik._ssik_panda_in_limits(chart, p + 8 * 24, 16);
-  const arcs = Array.from({ length: n }, (_, i) => [heap()[24 + 2 * i], heap()[25 + 2 * i]]);
+  solver.panda.charts(T);
+  const at = solver.panda.locate(q);
+  if (!at) return { chart: -1, arcs: [], samples: [] };
+  const arcs = solver.panda.arcs(at.chart);
   const samples = [];
   for (const [a, b] of arcs) {
     for (let k = 1; k < 6; k++) {
-      if (ik._ssik_panda_q(chart, a + ((b - a) * k) / 6, p + 8 * 56)) samples.push(Array.from(heap().subarray(56, 63)));
+      const s = solver.panda.q(at.chart, a + ((b - a) * k) / 6);
+      if (s) samples.push(s);
     }
   }
-  return { chart, arcs, samples };
+  return { chart: at.chart, arcs, samples };
 });
 
 const arms = {};

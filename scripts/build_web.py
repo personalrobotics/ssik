@@ -3,22 +3,22 @@
     uv run python scripts/build_web.py --out <dir>
     python -m http.server -d <dir> 8000     # then open http://localhost:8000/
 
-The page (web/index.html, web/app.js) solves IK in the browser with ssik's
-generated C++ compiled to WebAssembly, and draws MuJoCo Menagerie arms. It is
-built to load fast: this script assembles everything it loads:
+The page is two layers, so the viewer can be reused without ssik:
 
-- ``ssik.js`` / ``ssik.wasm``: web/ssik_web.cc and the generated headers in
-  cpp/gen, compiled with em++ (Emscripten) against the pinned Eigen.
-- ``app.js``: web/app.js with three.js and web/kinematics.js, bundled and
-  minified by esbuild.
-- ``arms/<key>/arm.json``: the arm's kinematic tree and visual geoms from
-  Menagerie (body and geom offsets, joint axes), ssik's tool offset and a home
-  pose. The page computes link poses from it with web/kinematics.js, so it
-  needs no MuJoCo at runtime. Menagerie must be at the pinned commit, and its
-  kinematics must match the ssik prebuilt to 1e-9
-  (see build_live_scenes.check_kinematics), or the arm is refused.
-- ``arms/<key>/arm.glb``: the arm's visual meshes, one node per Menagerie mesh,
-  simplified to 25% of the triangles, quantized and compressed by gltfpack.
+- web/viewer/ and scripts/web_arm.py: a three.js viewer for MuJoCo arms, with
+  no ssik code. web_arm.py exports an arm (``arms/<key>/arm.json``, its
+  kinematic tree and drawn geoms, and ``arms/<key>/arm.glb``, its meshes
+  simplified to 25% and compressed by gltfpack); web/viewer/kinematics.js
+  poses it the way MuJoCo would, so the page needs no MuJoCo at runtime.
+- web/app.js, web/solver.js and web/ssik_web.cc: the ssik page. ssik_web.cc
+  and the generated headers in cpp/gen are compiled with em++ (Emscripten)
+  against the pinned Eigen into ``ssik.js`` / ``ssik.wasm``; solver.js wraps
+  them; app.js is the page, bundled with three.js and the viewer into
+  ``app.js`` by esbuild.
+
+Each arm comes from Menagerie at the pinned commit, and its kinematics must
+match the ssik prebuilt's to 1e-9 (see build_live_scenes.check_kinematics), or
+it is refused. Its arm.json also carries ssik's tool offset and a home pose.
 
 The build tools (esbuild, gltfpack, three.js) are pinned in web/package.json
 and installed with ``npm ci``. The build then checks, under Node:
@@ -26,8 +26,8 @@ and installed with ``npm ci``. The build then checks, under Node:
 - ssik in WebAssembly against the Python prebuilts on seeded random targets:
   the same number of solutions per target, every solution on the target to
   1e-9, and (Panda) the same in-limit self-motion arcs to 1e-6;
-- web/kinematics.js against MuJoCo: every drawn geom's world pose to 1e-9 on
-  seeded random configurations;
+- web/viewer/kinematics.js against MuJoCo: every drawn geom's world pose to
+  1e-9 on seeded random configurations;
 - the first-view download (page, bundle, ssik, one arm) against a gzip budget.
 
 The result is written to ``<dir>/check.json``; any failure exits non-zero.
@@ -54,6 +54,7 @@ import ssik
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_live_scenes as scenes
 import fetch_eigen
+import web_arm
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -82,28 +83,17 @@ EXPORTS = [
 FK_TOL = 1e-9
 ARC_TOL = 1e-6
 N_CHECK = 20
-# 25% of Menagerie's triangles looks the same at page scale; 10% visibly broke
-# the Panda's base link.
-MESH_RATIO = 0.25
 # Gzipped bytes the page needs before its first interactive frame.
 FIRST_VIEW_BUDGET = 600_000
-LUMINANCE_DARK = 0.35
-PRIMITIVES = {
-    mujoco.mjtGeom.mjGEOM_SPHERE: "sphere",
-    mujoco.mjtGeom.mjGEOM_CAPSULE: "capsule",
-    mujoco.mjtGeom.mjGEOM_CYLINDER: "cylinder",
-    mujoco.mjtGeom.mjGEOM_BOX: "box",
-}
 
 
-def _f(a) -> list[float]:
-    return [float(x) for x in a]
+def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, list[int], list[int]]:
+    """Write arms/<key>/ for the viewer; return the model, its joints and its drawn geoms.
 
-
-def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, list[int]]:
-    """Write arms/<key>/arm.json and arm.glb; return the model and its drawn geoms."""
-    import trimesh
-
+    Refuses an arm whose Menagerie kinematics differ from the ssik prebuilt's
+    (beyond a constant tool offset), or whose base body is not at the world
+    origin (ssik targets are in the base frame; the page puts them in the world).
+    """
     _, prebuilt, rel, home = ARMS[key]
     m = importlib.import_module(f"ssik.prebuilt.{prebuilt}")
     mfk = scenes.MenagerieFk(menagerie / rel, m.DOF)
@@ -111,90 +101,21 @@ def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, li
     q = np.array(home)
     if not scenes._in_limits(m, q):
         raise SystemExit(f"{key}: home q is outside the joint limits")
-    target = np.asarray(m.fk(q))
     model = mfk.model
-
-    # The page's kinematics handle one ssik hinge per body and nothing else, with
-    # the arm's base at the world origin (ssik targets are in the base frame).
-    joint_of_body = {int(model.jnt_bodyid[j]): i for i, j in enumerate(mfk.joints)}
-    if model.njnt != len(mfk.joints) or len(joint_of_body) != len(mfk.joints):
-        raise SystemExit(f"{key}: the model has joints beyond the arm's {len(mfk.joints)} hinges")
     data = mujoco.MjData(model)
     mujoco.mj_kinematics(model, data)
     base = (data.xpos[mfk.base], data.xmat[mfk.base].reshape(3, 3))
     if np.abs(base[0]).max() > 1e-12 or np.abs(base[1] - np.eye(3)).max() > 1e-12:
         raise SystemExit(f"{key}: the arm's base body is not at the world origin")
-
-    bodies = []
-    for b in range(model.nbody):
-        i = joint_of_body.get(b, -1)
-        j = mfk.joints[i] if i >= 0 else None
-        bodies.append({
-            "parent": int(model.body_parentid[b]),
-            "pos": _f(model.body_pos[b]),
-            "quat": _f(model.body_quat[b]),
-            "joint": i,
-            "jpos": _f(model.jnt_pos[j]) if j is not None else [0.0, 0.0, 0.0],
-            "axis": _f(model.jnt_axis[j]) if j is not None else [0.0, 0.0, 1.0],
-        })  # fmt: skip
-
-    geoms, drawn, meshes = [], [], {}
-    for g in range(model.ngeom):
-        gtype = model.geom_type[g]
-        if model.geom_group[g] > 2:  # Menagerie puts collision geoms in group 3
-            continue
-        if gtype != mujoco.mjtGeom.mjGEOM_MESH and gtype not in PRIMITIVES:
-            continue
-        mat = model.geom_matid[g]
-        rgba = model.mat_rgba[mat] if mat >= 0 else model.geom_rgba[g]
-        geom = {
-            "body": int(model.geom_bodyid[g]),
-            "pos": _f(model.geom_pos[g]),
-            "quat": _f(model.geom_quat[g]),
-            "dark": bool(rgba[:3] @ [0.2126, 0.7152, 0.0722] <= LUMINANCE_DARK),
-        }
-        if gtype == mujoco.mjtGeom.mjGEOM_MESH:
-            i = int(model.geom_dataid[g])
-            va, vn = model.mesh_vertadr[i], model.mesh_vertnum[i]
-            fa, fn = model.mesh_faceadr[i], model.mesh_facenum[i]
-            meshes[f"m{i}"] = trimesh.Trimesh(
-                model.mesh_vert[va : va + vn].copy(),
-                model.mesh_face[fa : fa + fn].copy(),
-                process=False,
-            )
-            geom["mesh"] = f"m{i}"
-        else:
-            geom["shape"] = PRIMITIVES[gtype]
-            geom["size"] = _f(model.geom_size[g])
-        geoms.append(geom)
-        drawn.append(g)
-
-    d = out / "arms" / key
-    d.mkdir(parents=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        raw = Path(tmp) / "raw.glb"
-        scene = trimesh.Scene()
-        for name, mesh in meshes.items():
-            scene.add_geometry(mesh, node_name=name, geom_name=name)
-        scene.export(raw)
-        gltfpack = WEB / "node_modules/.bin/gltfpack"
-        cmd = [str(gltfpack), "-i", str(raw), "-o", str(d / "arm.glb"), "-si", str(MESH_RATIO)]
-        subprocess.run([*cmd, "-cc", "-kn"], check=True, capture_output=True)
-
-    name = mujoco.mj_id2name
-    meta = {
+    extra = {
         "source": f"MuJoCo Menagerie {rel} @ {MENAGERIE_COMMIT[:7]}",
-        "joints": [name(model, mujoco.mjtObj.mjOBJ_JOINT, j) for j in mfk.joints],
         "tool": tool.ravel().tolist(),
         "home_q": q.tolist(),
-        "home_T": target.ravel().tolist(),
-        "bodies": bodies,
-        "geoms": geoms,
+        "home_T": np.asarray(m.fk(q)).ravel().tolist(),
     }
-    (d / "arm.json").write_text(json.dumps(meta, separators=(",", ":")))
-    glb_kb = (d / "arm.glb").stat().st_size / 1e3
-    print(f"{key}: {len(geoms)} geoms, {len(meshes)} meshes, arm.glb {glb_kb:.0f} KB")
-    return model, drawn
+    gltfpack = WEB / "node_modules/.bin/gltfpack"
+    drawn = web_arm.export_arm(model, mfk.joints, out / "arms" / key, gltfpack, extra)
+    return model, mfk.joints, drawn
 
 
 def bundle(out: Path) -> None:
@@ -219,7 +140,7 @@ def compile_wasm(out: Path) -> None:
     print(f"ssik.wasm: {(out / 'ssik.wasm').stat().st_size / 1e3:.0f} KB")
 
 
-def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int]]]) -> dict:
+def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[int]]]) -> dict:
     rng = np.random.default_rng(20261225)
     cases: dict = {"solve": [], "charts": []}
     expect = []
@@ -242,14 +163,11 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int]]]) -> d
         chart_expect.append((T, [c.in_limits() for c in arm.self_motion(T).charts]))
     cases["kinematics"] = []
     kin_expect = []
-    for key, (model, drawn) in kin.items():
-        data = mujoco.MjData(model)
+    for key, (model, joints, drawn) in kin.items():
         for _ in range(N_CHECK):
-            q = rng.uniform(-np.pi, np.pi, model.nq)
-            data.qpos[:] = q
-            mujoco.mj_kinematics(model, data)
+            q = rng.uniform(-np.pi, np.pi, len(joints))
             cases["kinematics"].append({"arm": key, "q": q.tolist()})
-            kin_expect.append((data.geom_xpos[drawn].copy(), data.geom_xmat[drawn].copy()))
+            kin_expect.append(web_arm.geom_poses(model, joints, drawn, q))
 
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "cases.json"

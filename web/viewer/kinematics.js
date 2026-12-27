@@ -1,4 +1,4 @@
-// Forward kinematics of an arm exported by scripts/build_web.py (arm.json):
+// Forward kinematics of an arm exported by scripts/web_arm.py (arm.json):
 // the world pose of every drawn geom at joint angles q, computed the way
 // MuJoCo's mj_kinematics does for a tree of hinge joints. The build checks this
 // against MuJoCo itself, so the page needs no MuJoCo at runtime.

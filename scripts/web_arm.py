@@ -1,0 +1,146 @@
+"""Export a MuJoCo arm for the web viewer in web/viewer/: arm.json and arm.glb.
+
+This file holds no ssik-specific code, so other projects can reuse it with
+web/viewer/. scripts/build_web.py is its ssik user.
+
+``arm.json`` is what web/viewer/kinematics.js reads:
+
+- ``joints``: the MuJoCo joint names, in the order of the viewer's q.
+- ``bodies[b]`` for every MuJoCo body b (0 is the world): ``parent``, ``pos``
+  and ``quat`` (MuJoCo's [w, x, y, z]) relative to the parent; ``joint``, the
+  index into q of the body's hinge (-1 for none), with its ``jpos`` and ``axis``
+  in the body frame.
+- ``geoms``: the drawn (non-collision) geoms, each with ``body``, ``pos``,
+  ``quat``, ``dark`` (a dark material), and either ``mesh`` (a node name in
+  arm.glb) or ``shape`` and ``size`` (a MuJoCo primitive).
+- whatever the caller adds through ``extra`` (ssik adds its tool offset and a
+  home pose).
+
+``arm.glb`` holds one node per MuJoCo mesh, in the mesh's own frame, simplified
+and compressed by gltfpack. The viewer's kinematics are only correct for a tree
+of hinge joints, so export_arm refuses any other joint; check them against
+MuJoCo with geom_poses.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+# 25% of Menagerie's triangles looks the same at page scale; 10% visibly broke
+# the Panda's base link.
+MESH_RATIO = 0.25
+LUMINANCE_DARK = 0.35
+PRIMITIVES = {
+    mujoco.mjtGeom.mjGEOM_SPHERE: "sphere",
+    mujoco.mjtGeom.mjGEOM_CAPSULE: "capsule",
+    mujoco.mjtGeom.mjGEOM_CYLINDER: "cylinder",
+    mujoco.mjtGeom.mjGEOM_BOX: "box",
+}
+
+
+def _f(a) -> list[float]:
+    return [float(x) for x in a]
+
+
+def export_arm(
+    model: mujoco.MjModel, joints: list[int], out: Path, gltfpack: Path, extra: dict
+) -> list[int]:
+    """Write out/arm.json and out/arm.glb; return the drawn geom ids, in arm.json's order.
+
+    joints are MuJoCo joint ids in the order of the viewer's q; they must be
+    all of the model's joints, all hinges, one per body. out must not exist.
+    """
+    if model.njnt != len(joints) or sorted(joints) != list(range(model.njnt)):
+        raise SystemExit(f"the arm's {len(joints)} joints must be all {model.njnt} in the model")
+    if any(model.jnt_type[j] != mujoco.mjtJoint.mjJNT_HINGE for j in joints):
+        raise SystemExit("the viewer handles hinge joints only")
+    joint_of_body = {int(model.jnt_bodyid[j]): i for i, j in enumerate(joints)}
+    if len(joint_of_body) != len(joints):
+        raise SystemExit("the viewer handles one joint per body only")
+
+    bodies = []
+    for b in range(model.nbody):
+        i = joint_of_body.get(b, -1)
+        j = joints[i] if i >= 0 else None
+        bodies.append({
+            "parent": int(model.body_parentid[b]),
+            "pos": _f(model.body_pos[b]),
+            "quat": _f(model.body_quat[b]),
+            "joint": i,
+            "jpos": _f(model.jnt_pos[j]) if j is not None else [0.0, 0.0, 0.0],
+            "axis": _f(model.jnt_axis[j]) if j is not None else [0.0, 0.0, 1.0],
+        })  # fmt: skip
+
+    import trimesh
+
+    geoms, drawn, meshes = [], [], {}
+    for g in range(model.ngeom):
+        gtype = model.geom_type[g]
+        if model.geom_group[g] > 2:  # Menagerie puts collision geoms in group 3
+            continue
+        if gtype != mujoco.mjtGeom.mjGEOM_MESH and gtype not in PRIMITIVES:
+            continue
+        mat = model.geom_matid[g]
+        rgba = model.mat_rgba[mat] if mat >= 0 else model.geom_rgba[g]
+        geom = {
+            "body": int(model.geom_bodyid[g]),
+            "pos": _f(model.geom_pos[g]),
+            "quat": _f(model.geom_quat[g]),
+            "dark": bool(rgba[:3] @ [0.2126, 0.7152, 0.0722] <= LUMINANCE_DARK),
+        }
+        if gtype == mujoco.mjtGeom.mjGEOM_MESH:
+            i = int(model.geom_dataid[g])
+            va, vn = model.mesh_vertadr[i], model.mesh_vertnum[i]
+            fa, fn = model.mesh_faceadr[i], model.mesh_facenum[i]
+            meshes[f"m{i}"] = trimesh.Trimesh(
+                model.mesh_vert[va : va + vn].copy(),
+                model.mesh_face[fa : fa + fn].copy(),
+                process=False,
+            )
+            geom["mesh"] = f"m{i}"
+        else:
+            geom["shape"] = PRIMITIVES[gtype]
+            geom["size"] = _f(model.geom_size[g])
+        geoms.append(geom)
+        drawn.append(g)
+
+    out.mkdir(parents=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = Path(tmp) / "raw.glb"
+        scene = trimesh.Scene()
+        for name, mesh in meshes.items():
+            scene.add_geometry(mesh, node_name=name, geom_name=name)
+        scene.export(raw)
+        cmd = [str(gltfpack), "-i", str(raw), "-o", str(out / "arm.glb"), "-si", str(MESH_RATIO)]
+        subprocess.run([*cmd, "-cc", "-kn"], check=True, capture_output=True)
+
+    name = mujoco.mj_id2name
+    meta = {
+        **extra,
+        "joints": [name(model, mujoco.mjtObj.mjOBJ_JOINT, j) for j in joints],
+        "bodies": bodies,
+        "geoms": geoms,
+    }
+    (out / "arm.json").write_text(json.dumps(meta, separators=(",", ":")))
+    glb_kb = (out / "arm.glb").stat().st_size / 1e3
+    print(f"{out.name}: {len(geoms)} geoms, {len(meshes)} meshes, arm.glb {glb_kb:.0f} KB")
+    return drawn
+
+
+def geom_poses(
+    model: mujoco.MjModel, joints: list[int], drawn: list[int], q: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """MuJoCo's world positions (n, 3) and row-major rotations (n, 9) of the drawn geoms at q.
+
+    The reference web/viewer/kinematics.js must match.
+    """
+    data = mujoco.MjData(model)
+    data.qpos[[int(model.jnt_qposadr[j]) for j in joints]] = q
+    mujoco.mj_kinematics(model, data)
+    return data.geom_xpos[drawn].copy(), data.geom_xmat[drawn].copy()
