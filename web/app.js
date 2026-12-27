@@ -30,6 +30,8 @@ const solver = createSolver(await loadSsik(wasmBytes ? {
 const stage = createStage(document.getElementById('view'));
 const gizmo = createGizmo(stage);
 gizmo.onChange(() => solveAndShow());
+const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+if (touch) gizmo.controls.setSize(0.85); // a bigger handle for a finger
 const solidMaterials = { light: porcelain(), dark: graphite() };
 
 let cur = null; // the arm on show
@@ -156,6 +158,7 @@ function showTally(reachable) {
 
 function setShowMode(m) {
   mode = m;
+  document.body.dataset.mode = m;
   for (const b of document.querySelectorAll('#mode button')) b.classList.toggle('on', b.dataset.mode === m);
   if (cur) show(true);
 }
@@ -179,17 +182,75 @@ async function select(key) {
     for (const g of cur.ghosts) g.copy.hide();
   }
   cur = next;
+  document.body.dataset.arm = key;
   const t = cur.lastTarget ?? cur.home;
   gizmo.setTarget(t.p, t.q);
   for (const b of document.querySelectorAll('#arms button')) b.classList.toggle('on', b.dataset.key === key);
   history.replaceState(null, '', `?arm=${key}`);
   solveAndShow();
-  stage.frame(cur.solid.meshes);
+  fit();
 }
 
+// Where the arm should sit: index.html's --frame names the layout, and the
+// text around the arm bounds it. Returns the region and how full to fill it.
+const layout = () => getComputedStyle(document.documentElement).getPropertyValue('--frame').trim();
+const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+function freeRegion() {
+  const W = innerWidth, H = innerHeight;
+  switch (layout()) {
+    case 'stacked': {
+      const top = box('header').bottom, bottom = box('#panel').top;
+      return { region: { x: 0, y: top, w: W, h: bottom - top }, fill: 1.5 };
+    }
+    case 'side': {
+      const left = Math.max(box('header').right, box('#arms').right), right = box('#panel').left;
+      return { region: { x: left, y: 0, w: right - left, h: H }, fill: 1.5 };
+    }
+    case 'auto': {
+      // The larger of the band under the text and the column between it.
+      const top = Math.max(box('header').bottom, box('#tally').bottom);
+      const bottom = Math.min(...['#elbow', '#arms', 'footer', '#tools'].map(box).filter((r) => r.height > 0).map((r) => r.top));
+      const band = { x: 0, y: top, w: W, h: bottom - top };
+      const column = { x: box('header').right, y: 0, w: box('#tally').left - box('header').right, h: H };
+      const side = (r) => Math.min(r.w, r.h);
+      return { region: side(band) >= side(column) ? band : column, fill: 1.5 };
+    }
+    default:
+      return { region: null, fill: 1.026 };
+  }
+}
+
+// Fit the arm to its region. Until the first touch or click, refit whenever
+// the layout settles (fonts arriving, the window changing). After that, the
+// view is theirs: a window change only recentres it, and the panel's text
+// changing never moves it.
+let touched = false;
+addEventListener('pointerdown', () => { touched = true; }, { capture: true });
+function fit() {
+  const { region, fill } = freeRegion();
+  stage.frame(cur.solid.meshes, region, fill);
+}
+function relayout() {
+  if (!cur) return;
+  if (touched) stage.setRegion(freeRegion().region);
+  else fit();
+}
+addEventListener('resize', relayout);
+const watch = new ResizeObserver(() => { if (!touched) relayout(); });
+for (const sel of ['header', '#panel', '#tally']) watch.observe(document.querySelector(sel));
+document.fonts?.ready.then(() => { if (!touched) relayout(); });
+
+// Move or rotate the hand: keys W / E, or the buttons on touch screens.
+function setTool(tool) {
+  gizmo.controls.setMode(tool);
+  for (const b of document.querySelectorAll('#tools .seg button')) b.classList.toggle('on', b.dataset.tool === tool);
+}
+for (const b of document.querySelectorAll('#tools button')) {
+  b.onclick = () => (b.dataset.tool === 'next' ? cycle() : setTool(b.dataset.tool));
+}
 addEventListener('keydown', (e) => {
-  if (e.key === 'w') gizmo.controls.setMode('translate');
-  if (e.key === 'e') gizmo.controls.setMode('rotate');
+  if (e.key === 'w') setTool('translate');
+  if (e.key === 'e') setTool('rotate');
   if (e.key === 'c') cycle();
   if (e.key === 'a') setShowMode(mode === 'all' ? 'limits' : 'all');
 });
@@ -201,6 +262,7 @@ for (const [key, arm] of Object.entries(ARMS)) {
   document.getElementById('arms').appendChild(b);
 }
 
+document.body.dataset.mode = mode;
 const asked = new URLSearchParams(location.search).get('arm');
 const first = asked in ARMS ? asked : 'panda';
 await select(first);

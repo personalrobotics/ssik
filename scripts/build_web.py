@@ -20,15 +20,17 @@ Each arm comes from Menagerie at the pinned commit, and its kinematics must
 match the ssik prebuilt's to 1e-9 (see build_live_scenes.check_kinematics), or
 it is refused. Its arm.json also carries ssik's tool offset and a home pose.
 
-The build tools (esbuild, gltfpack, three.js) are pinned in web/package.json
-and installed with ``npm ci``. The build then checks, under Node:
+The build tools (esbuild, gltfpack, three.js) and the page's fonts (Fontsource
+packages, OFL) are pinned in web/package.json and installed with ``npm ci``.
+The build then checks, under Node:
 
 - ssik in WebAssembly against the Python prebuilts on seeded random targets:
   the same number of solutions per target, every solution on the target to
   1e-9, and (Panda) the same in-limit self-motion arcs to 1e-6;
 - web/viewer/kinematics.js against MuJoCo: every drawn geom's world pose to
   1e-9 on seeded random configurations;
-- the first-view download (page, bundle, ssik, one arm) against a gzip budget.
+- the first-view download (page, bundle, ssik, one arm, fonts) against a gzip
+  budget.
 
 The result is written to ``<dir>/check.json``; any failure exits non-zero.
 Needs em++, node and npm on PATH.
@@ -85,6 +87,13 @@ ARC_TOL = 1e-6
 N_CHECK = 20
 # Gzipped bytes the page needs before its first interactive frame.
 FIRST_VIEW_BUDGET = 600_000
+# The page's fonts, self-hosted from the pinned Fontsource packages (latin
+# subset, woff2): package -> files. Each package's OFL license ships with them.
+FONTS = {
+    "instrument-serif": ["latin-400-normal", "latin-400-italic"],
+    "inter": ["latin-400-normal", "latin-500-normal"],
+    "jetbrains-mono": ["latin-400-normal", "latin-500-normal"],
+}
 
 
 def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, list[int], list[int]]:
@@ -116,6 +125,17 @@ def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, li
     gltfpack = WEB / "node_modules/.bin/gltfpack"
     drawn = web_arm.export_arm(model, mfk.joints, out / "arms" / key, gltfpack, extra)
     return model, mfk.joints, drawn
+
+
+def copy_fonts(out: Path) -> None:
+    """Copy the page's fonts and their licenses into out/fonts."""
+    (out / "fonts").mkdir()
+    for family, files in FONTS.items():
+        package = WEB / "node_modules/@fontsource" / family
+        shutil.copyfile(package / "LICENSE", out / "fonts" / f"{family}-LICENSE.txt")
+        for f in files:
+            name = f"{family}-{f}.woff2"
+            shutil.copyfile(package / "files" / name, out / "fonts" / name)
 
 
 def bundle(out: Path) -> None:
@@ -213,6 +233,7 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
                 "ssik.wasm",
                 f"arms/{key}/arm.json",
                 f"arms/{key}/arm.glb",
+                *(f"fonts/{f.name}" for f in sorted((out / "fonts").glob("*.woff2"))),
             )
         )
         for key in ARMS
@@ -259,6 +280,7 @@ def main() -> None:
         ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=WEB, check=True
     )
     shutil.copyfile(WEB / "index.html", out / "index.html")
+    copy_fonts(out)
     bundle(out)
     kin = {key: export_arm(key, args.menagerie, out) for key in ARMS}
     compile_wasm(out)

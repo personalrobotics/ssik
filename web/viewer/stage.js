@@ -44,21 +44,45 @@ export function createStage(container) {
   world.rotation.x = -Math.PI / 2;
   scene.add(world);
 
+  // The part of the window the arm should fill, {x, y, w, h} in CSS pixels
+  // (null: all of it). A view offset puts the orbit target at its centre.
+  let region = null;
+  function applyRegion() {
+    const W = innerWidth, H = innerHeight;
+    const r = region ?? { x: 0, y: 0, w: W, h: H };
+    const dx = W / 2 - (r.x + r.w / 2), dy = H / 2 - (r.y + r.h / 2);
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) camera.clearViewOffset();
+    else camera.setViewOffset(W, H, dx, dy, W, H);
+    camera.updateProjectionMatrix();
+  }
+
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    applyRegion();
   });
 
-  // Fit the camera to `objects`, keeping the current viewing direction.
-  function frame(objects) {
+  // Move the arm's area without refitting (the camera distance stays).
+  function setRegion(r) {
+    region = r;
+    applyRegion();
+  }
+
+  // Fit the camera to `objects` within the region, keeping the viewing
+  // direction. fill: the bounding sphere's diameter as a share of the region's
+  // shorter side (the sphere is loose, so a little over 1 still fits the arm).
+  function frame(objects, r = region, fill = 1.026) {
+    region = r;
     world.updateMatrixWorld(true); // apply the z-up -> y-up turn before measuring
     const box = new THREE.Box3();
     for (const o of objects) box.expandByObject(o);
     const sphere = box.getBoundingSphere(new THREE.Sphere());
+    const side = region ? Math.min(region.w, region.h) : Math.min(innerWidth, innerHeight);
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const dir = camera.position.clone().sub(orbit.target).normalize();
     orbit.target.copy(sphere.center);
-    camera.position.copy(sphere.center).addScaledVector(dir, sphere.radius * 3.4);
+    camera.position.copy(sphere.center).addScaledVector(dir, (sphere.radius * innerHeight) / (tan * side * fill));
+    applyRegion();
     orbit.update();
   }
 
@@ -72,5 +96,5 @@ export function createStage(container) {
     });
   }
 
-  return { renderer, scene, camera, orbit, world, frame, start };
+  return { renderer, scene, camera, orbit, world, frame, setRegion, start };
 }
