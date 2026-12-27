@@ -103,6 +103,8 @@ jobs:
         run: |
           # shellcheck source=/dev/null
           source ~/emsdk/emsdk_env.sh
+          # emsdk_env only sets EMSDK_NODE; put that Node ahead of the runner's.
+          PATH="$(dirname "$EMSDK_NODE"):$PATH"
           echo "em++ $(em++ --version | head -1)"; echo "node $(node --version)"
           uv run python scripts/build_web.py --out _web --menagerie "$RUNNER_TEMP/menagerie"
 
