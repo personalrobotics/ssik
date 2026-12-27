@@ -6,7 +6,7 @@
 //
 // cases.json: {"solve": [{"arm": id, "T": [16]}], "charts": [{"T": [16], "q": [7]}],
 //              "kinematics": [{"arm": key, "q": [dof]}]}.
-// Prints {"solve": [[q...]...], "charts": [{"chart", "arcs", "samples"}],
+// Prints {"solve": [[q...]...], "charts": [{"chart", "arcs", "samples", "all"}],
 //         "kinematics": [[{"p", "R"}...]...]} as JSON.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,9 +22,11 @@ const cases = JSON.parse(readFileSync(casesPath, 'utf8'));
 const solve = cases.solve.map(({ arm, T }) => solver.solve(arm, T));
 
 const charts = cases.charts.map(({ T, q }) => {
-  solver.panda.charts(T);
+  const n = solver.panda.charts(T);
+  // Every chart's domain and in-limit arcs, for comparison with Python's.
+  const all = Array.from({ length: n }, (_, c) => ({ domain: solver.panda.domain(c), arcs: solver.panda.arcs(c) }));
   const at = solver.panda.locate(q);
-  if (!at) return { chart: -1, arcs: [], samples: [] };
+  if (!at) return { chart: -1, arcs: [], samples: [], all };
   const arcs = solver.panda.arcs(at.chart);
   const samples = [];
   for (const [a, b] of arcs) {
@@ -33,7 +35,7 @@ const charts = cases.charts.map(({ T, q }) => {
       if (s) samples.push(s);
     }
   }
-  return { chart: at.chart, arcs, samples };
+  return { chart: at.chart, arcs, samples, all };
 });
 
 const arms = {};

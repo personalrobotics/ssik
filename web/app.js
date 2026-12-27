@@ -13,7 +13,9 @@ const ARMS = {
   panda: { id: 1, label: 'Panda', tag: '7R' },
   z1: { id: 0, label: 'Z1', tag: '6R' },
 };
-const N_GHOSTS = 8;
+// Ghost copies per arm: the Z1's every IK branch, or the Panda's samples of
+// its elbow swing (see ghostPostures).
+const N_GHOSTS = { panda: 48, z1: 16 };
 const OK = new THREE.Color('#2f5bd3'), BAD = new THREE.Color('#d9573b');
 
 // index.html starts fetching ssik.wasm and the first arm before this script loads.
@@ -30,6 +32,8 @@ const solver = createSolver(await loadSsik(wasmBytes ? {
 const stage = createStage(document.getElementById('view'));
 const gizmo = createGizmo(stage);
 gizmo.onChange(() => solveAndShow());
+const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+if (touch) gizmo.controls.setSize(0.85); // a bigger handle for a finger
 const solidMaterials = { light: porcelain(), dark: graphite() };
 
 let cur = null; // the arm on show
@@ -42,7 +46,7 @@ async function loadPageArm(key) {
   const arm = await loadArm(meta, glb);
   if (arm.dof !== solver.dof(cfg.id)) throw new Error(`${key}: ${arm.dof} joints in arm.json, ssik has ${solver.dof(cfg.id)}`);
   const solid = arm.copy(stage.world, (s) => (s.dark ? solidMaterials.dark : solidMaterials.light), { shadow: true });
-  const ghosts = Array.from({ length: N_GHOSTS }, () => {
+  const ghosts = Array.from({ length: N_GHOSTS[key] }, () => {
     const material = ghost(OK);
     return { material, copy: arm.copy(stage.world, () => material) };
   });
@@ -74,7 +78,12 @@ function solveAndShow() {
   lastMs = performance.now() - t0;
   cur.all = all;
   if (nearest.length) cur.q = nearest[0];
-  if (cur.key === 'panda') solver.panda.charts(T);
+  if (cur.key === 'panda') {
+    // Each branch of the elbow swing and where it exists. (Its exact in-limit
+    // arcs cost ~13 ms a branch, too slow to redo every move for all of them.)
+    const n = solver.panda.charts(T);
+    cur.branches = Array.from({ length: n }, (_, c) => ({ chart: c, domain: solver.panda.domain(c) }));
+  }
   show(nearest.length > 0);
 }
 
@@ -96,16 +105,54 @@ const swings = (chart) => chart?.arc && chart.arc[1] - chart.arc[0] > 1e-3;
 // Show every solution ("all") or only what the arm can use ("limits").
 let mode = 'limits';
 
-function ghostPostures() {
-  const k = N_GHOSTS;
-  const spread = (list) => (list.length <= k ? list : Array.from({ length: k }, (_, i) => list[Math.floor((i * list.length) / k)]));
-  if (mode === 'all') return spread(cur.all);
-  if (swings(cur.chart)) {
-    // A fan along the solid arm's own in-limit elbow arc.
-    const [a, b] = cur.chart.arc;
-    return Array.from({ length: k }, (_, i) => chartQ(cur.chart.chart, a + ((b - a) * (i + 0.5)) / k)).filter(Boolean);
+// The Panda's ghosts: its elbow swing sampled on a fine grid of t (joint 7's
+// angle) along every branch, each posture checked against the limits. "All
+// branches" shows every m-th grid point; "within limits" shows those of them
+// that are within the limits, so it is exactly the all-branches set filtered.
+// An in-limit stretch that no m-th point lands on gets its middle point, in
+// both views. m gives about FAN ghosts within limits and at most MAX_FAN in all.
+const FINE = 192, FAN = 8, MAX_FAN = 24;
+function swingSamples() {
+  const total = cur.branches.reduce((sum, b) => sum + b.domain.reduce((s, [lo, hi]) => s + (hi - lo), 0), 0);
+  if (total <= 0) return [];
+  const fine = total / FINE;
+  // Runs of consecutive grid points along one branch interval: [{k, q, ok}].
+  const runs = [];
+  for (const b of cur.branches) {
+    for (const [lo, hi] of b.domain) {
+      const run = [];
+      for (let k = Math.ceil((lo + Math.PI) / fine - 0.5); -Math.PI + fine * (k + 0.5) <= hi; k++) {
+        const q = chartQ(b.chart, -Math.PI + fine * (k + 0.5));
+        if (q) run.push({ k, q, ok: inLimits(q) });
+      }
+      runs.push(run);
+    }
   }
-  return spread(cur.all.filter(inLimits));
+  const points = runs.flat();
+  const nIn = points.filter((p) => p.ok).length;
+  const m = Math.max(1, Math.ceil(nIn / FAN), Math.ceil(points.length / MAX_FAN));
+  const picked = new Set(points.filter((p) => p.k % m === 0));
+  // In-limit stretches with no picked point: add each one's middle point.
+  for (const run of runs) {
+    let start = -1;
+    for (let i = 0; i <= run.length; i++) {
+      const ok = i < run.length && run[i].ok;
+      if (ok && start < 0) start = i;
+      if (!ok && start >= 0) {
+        const stretch = run.slice(start, i);
+        if (!stretch.some((p) => picked.has(p))) picked.add(stretch[Math.floor(stretch.length / 2)]);
+        start = -1;
+      }
+    }
+  }
+  return [...picked].filter((p) => mode === 'all' || p.ok).map((p) => p.q);
+}
+
+function ghostPostures() {
+  const k = cur.ghosts.length;
+  const spread = (list) => (list.length <= k ? list : Array.from({ length: k }, (_, i) => list[Math.floor((i * list.length) / k)]));
+  if (cur.key === 'panda') return spread(swingSamples());
+  return spread(mode === 'all' ? cur.all : cur.all.filter(inLimits));
 }
 
 const elbow = document.getElementById('elbow');
@@ -156,6 +203,7 @@ function showTally(reachable) {
 
 function setShowMode(m) {
   mode = m;
+  document.body.dataset.mode = m;
   for (const b of document.querySelectorAll('#mode button')) b.classList.toggle('on', b.dataset.mode === m);
   if (cur) show(true);
 }
@@ -179,17 +227,75 @@ async function select(key) {
     for (const g of cur.ghosts) g.copy.hide();
   }
   cur = next;
+  document.body.dataset.arm = key;
   const t = cur.lastTarget ?? cur.home;
   gizmo.setTarget(t.p, t.q);
   for (const b of document.querySelectorAll('#arms button')) b.classList.toggle('on', b.dataset.key === key);
   history.replaceState(null, '', `?arm=${key}`);
   solveAndShow();
-  stage.frame(cur.solid.meshes);
+  fit();
 }
 
+// Where the arm should sit: index.html's --frame names the layout, and the
+// text around the arm bounds it. Returns the region and how full to fill it.
+const layout = () => getComputedStyle(document.documentElement).getPropertyValue('--frame').trim();
+const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+function freeRegion() {
+  const W = innerWidth, H = innerHeight;
+  switch (layout()) {
+    case 'stacked': {
+      const top = box('header').bottom, bottom = box('#panel').top;
+      return { region: { x: 0, y: top, w: W, h: bottom - top }, fill: 1.5 };
+    }
+    case 'side': {
+      const left = Math.max(box('header').right, box('#arms').right), right = box('#panel').left;
+      return { region: { x: left, y: 0, w: right - left, h: H }, fill: 1.5 };
+    }
+    case 'auto': {
+      // The larger of the band under the text and the column between it.
+      const top = Math.max(box('header').bottom, box('#tally').bottom);
+      const bottom = Math.min(...['#elbow', '#arms', 'footer', '#tools'].map(box).filter((r) => r.height > 0).map((r) => r.top));
+      const band = { x: 0, y: top, w: W, h: bottom - top };
+      const column = { x: box('header').right, y: 0, w: box('#tally').left - box('header').right, h: H };
+      const side = (r) => Math.min(r.w, r.h);
+      return { region: side(band) >= side(column) ? band : column, fill: 1.5 };
+    }
+    default:
+      return { region: null, fill: 1.026 };
+  }
+}
+
+// Fit the arm to its region. Until the first touch or click, refit whenever
+// the layout settles (fonts arriving, the window changing). After that, the
+// view is theirs: a window change only recentres it, and the panel's text
+// changing never moves it.
+let touched = false;
+addEventListener('pointerdown', () => { touched = true; }, { capture: true });
+function fit() {
+  const { region, fill } = freeRegion();
+  stage.frame(cur.solid.meshes, region, fill);
+}
+function relayout() {
+  if (!cur) return;
+  if (touched) stage.setRegion(freeRegion().region);
+  else fit();
+}
+addEventListener('resize', relayout);
+const watch = new ResizeObserver(() => { if (!touched) relayout(); });
+for (const sel of ['header', '#panel', '#tally']) watch.observe(document.querySelector(sel));
+document.fonts?.ready.then(() => { if (!touched) relayout(); });
+
+// Move or rotate the hand: keys W / E, or the buttons on touch screens.
+function setTool(tool) {
+  gizmo.controls.setMode(tool);
+  for (const b of document.querySelectorAll('#tools .seg button')) b.classList.toggle('on', b.dataset.tool === tool);
+}
+for (const b of document.querySelectorAll('#tools button')) {
+  b.onclick = () => (b.dataset.tool === 'next' ? cycle() : setTool(b.dataset.tool));
+}
 addEventListener('keydown', (e) => {
-  if (e.key === 'w') gizmo.controls.setMode('translate');
-  if (e.key === 'e') gizmo.controls.setMode('rotate');
+  if (e.key === 'w') setTool('translate');
+  if (e.key === 'e') setTool('rotate');
   if (e.key === 'c') cycle();
   if (e.key === 'a') setShowMode(mode === 'all' ? 'limits' : 'all');
 });
@@ -201,6 +307,7 @@ for (const [key, arm] of Object.entries(ARMS)) {
   document.getElementById('arms').appendChild(b);
 }
 
+document.body.dataset.mode = mode;
 const asked = new URLSearchParams(location.search).get('arm');
 const first = asked in ARMS ? asked : 'panda';
 await select(first);

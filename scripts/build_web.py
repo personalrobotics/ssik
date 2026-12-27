@@ -20,15 +20,18 @@ Each arm comes from Menagerie at the pinned commit, and its kinematics must
 match the ssik prebuilt's to 1e-9 (see build_live_scenes.check_kinematics), or
 it is refused. Its arm.json also carries ssik's tool offset and a home pose.
 
-The build tools (esbuild, gltfpack, three.js) are pinned in web/package.json
-and installed with ``npm ci``. The build then checks, under Node:
+The build tools (esbuild, gltfpack, three.js) and the page's fonts (Fontsource
+packages, OFL) are pinned in web/package.json and installed with ``npm ci``.
+The build then checks, under Node:
 
 - ssik in WebAssembly against the Python prebuilts on seeded random targets:
   the same number of solutions per target, every solution on the target to
-  1e-9, and (Panda) the same in-limit self-motion arcs to 1e-6;
+  1e-9, and (Panda) the same self-motion charts (each one's domain and
+  in-limit arcs) to 1e-6;
 - web/viewer/kinematics.js against MuJoCo: every drawn geom's world pose to
   1e-9 on seeded random configurations;
-- the first-view download (page, bundle, ssik, one arm) against a gzip budget.
+- the first-view download (page, bundle, ssik, one arm, fonts) against a gzip
+  budget.
 
 The result is written to ``<dir>/check.json``; any failure exits non-zero.
 Needs em++, node and npm on PATH.
@@ -75,6 +78,7 @@ EXPORTS = [
     "ssik_limits",
     "ssik_panda_charts",
     "ssik_panda_locate",
+    "ssik_panda_domain",
     "ssik_panda_in_limits",
     "ssik_panda_q",
     "malloc",
@@ -85,6 +89,13 @@ ARC_TOL = 1e-6
 N_CHECK = 20
 # Gzipped bytes the page needs before its first interactive frame.
 FIRST_VIEW_BUDGET = 600_000
+# The page's fonts, self-hosted from the pinned Fontsource packages (latin
+# subset, woff2): package -> files. Each package's OFL license ships with them.
+FONTS = {
+    "instrument-serif": ["latin-400-normal", "latin-400-italic"],
+    "inter": ["latin-400-normal", "latin-500-normal"],
+    "jetbrains-mono": ["latin-400-normal", "latin-500-normal"],
+}
 
 
 def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, list[int], list[int]]:
@@ -118,6 +129,17 @@ def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, li
     return model, mfk.joints, drawn
 
 
+def copy_fonts(out: Path) -> None:
+    """Copy the page's fonts and their licenses into out/fonts."""
+    (out / "fonts").mkdir()
+    for family, files in FONTS.items():
+        package = WEB / "node_modules/@fontsource" / family
+        shutil.copyfile(package / "LICENSE", out / "fonts" / f"{family}-LICENSE.txt")
+        for f in files:
+            name = f"{family}-{f}.woff2"
+            shutil.copyfile(package / "files" / name, out / "fonts" / name)
+
+
 def bundle(out: Path) -> None:
     esbuild = WEB / "node_modules/.bin/esbuild"
     cmd = [str(esbuild), str(WEB / "app.js"), "--bundle", "--format=esm", "--minify"]
@@ -140,6 +162,34 @@ def compile_wasm(out: Path) -> None:
     print(f"ssik.wasm: {(out / 'ssik.wasm').stat().st_size / 1e3:.0f} KB")
 
 
+def same_branches(py: list, wasm: list[dict]) -> bool:
+    """Whether the WebAssembly charts' domains and in-limit arcs equal Python's
+    (to ARC_TOL), as a set of charts: the two may number them differently, and
+    the C++ chart set also lists charts whose branch is empty, which Python's
+    ``charts`` leaves out."""
+
+    def key(domain, arcs) -> np.ndarray:
+        return np.array([x for iv in (*domain, (np.nan, np.nan), *arcs) for x in iv])
+
+    left = [key(d, a) for d, a in py]
+    right = [key(c["domain"], c["arcs"]) for c in wasm if c["domain"]]
+    if len(left) != len(right):
+        return False
+    for k in left:
+        i = next(
+            (
+                i
+                for i, r in enumerate(right)
+                if r.shape == k.shape and np.allclose(r, k, atol=ARC_TOL, equal_nan=True)
+            ),
+            None,
+        )
+        if i is None:
+            return False
+        right.pop(i)
+    return True
+
+
 def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[int]]]) -> dict:
     rng = np.random.default_rng(20261225)
     cases: dict = {"solve": [], "charts": []}
@@ -160,7 +210,9 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
         q = rng.uniform(0.8 * lo, 0.8 * hi)
         T = np.asarray(panda.fk(q))
         cases["charts"].append({"T": T.ravel().tolist(), "q": q.tolist()})
-        chart_expect.append((T, [c.in_limits() for c in arm.self_motion(T).charts]))
+        cs = arm.self_motion(T).charts
+        arcs = [c.in_limits() for c in cs]
+        chart_expect.append((T, arcs, [(c.domain, a) for c, a in zip(cs, arcs, strict=True)]))
     cases["kinematics"] = []
     kin_expect = []
     for key, (model, joints, drawn) in kin.items():
@@ -183,8 +235,9 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
         count_mismatch += len(qs) != n
         for q in qs:
             worst_fk = max(worst_fk, float(np.abs(np.asarray(m.fk(np.array(q))) - T).max()))
-    unlocated, arc_mismatch, worst_chart_fk, samples = 0, 0, 0.0, 0
-    for (T, py_arcs), g in zip(chart_expect, got["charts"], strict=True):
+    unlocated, arc_mismatch, worst_chart_fk, samples, branch_mismatch = 0, 0, 0.0, 0, 0
+    for (T, py_arcs, py_all), g in zip(chart_expect, got["charts"], strict=True):
+        branch_mismatch += not same_branches(py_all, g["all"])
         if g["chart"] < 0:
             unlocated += 1
             continue
@@ -213,6 +266,7 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
                 "ssik.wasm",
                 f"arms/{key}/arm.json",
                 f"arms/{key}/arm.glb",
+                *(f"fonts/{f.name}" for f in sorted((out / "fonts").glob("*.woff2"))),
             )
         )
         for key in ARMS
@@ -226,6 +280,7 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
         "chart_arc_mismatches": arc_mismatch,
         "chart_samples": samples,
         "chart_worst_fk": worst_chart_fk,
+        "chart_branch_mismatches": branch_mismatch,
         "kinematics_configs": len(kin_expect),
         "kinematics_worst": worst_kin,
         "first_view_gzip_bytes": first_view,
@@ -234,6 +289,7 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
     report["pass"] = (
         count_mismatch == 0 and worst_fk < FK_TOL and unlocated == 0
         and arc_mismatch == 0 and worst_chart_fk < FK_TOL and worst_kin < FK_TOL
+        and branch_mismatch == 0
         and max(first_view.values()) <= FIRST_VIEW_BUDGET
     )  # fmt: skip
     return report
@@ -259,6 +315,7 @@ def main() -> None:
         ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=WEB, check=True
     )
     shutil.copyfile(WEB / "index.html", out / "index.html")
+    copy_fonts(out)
     bundle(out)
     kin = {key: export_arm(key, args.menagerie, out) for key in ARMS}
     compile_wasm(out)

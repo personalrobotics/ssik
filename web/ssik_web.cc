@@ -98,6 +98,18 @@ int ssik_panda_locate(const double* q, double* t) {
   return g_charts->locate(qv, 1e-6, *t, dist);
 }
 
+// The chart's domain, where its branch exists, as (lo, hi) pairs in out;
+// returns how many. Its in-limit arcs (below) lie inside it.
+int ssik_panda_domain(int chart, double* out, int cap) {
+  const auto& d = g_charts->domain(chart);
+  const int n = std::min<int>(static_cast<int>(d.size()), cap);
+  for (int i = 0; i < n; ++i) {
+    out[2 * i] = d[i].lo;
+    out[2 * i + 1] = d[i].hi;
+  }
+  return n;
+}
+
 // The chart's in-limit arcs as (lo, hi) pairs in out; returns how many.
 int ssik_panda_in_limits(int chart, double* out, int cap) {
   const auto l = ssik::franka_panda_ik::limits();
