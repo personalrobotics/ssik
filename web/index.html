@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ssik — every answer at once</title>
+<link rel="icon" href="docs/assets/images/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -21,6 +22,9 @@
   h1 { font: 400 64px/0.98 'Instrument Serif', serif; margin: 14px 0 18px; letter-spacing: -0.015em; }
   h1 em { color: var(--ok); }
   .lede { color: #3b4350; max-width: 380px; margin: 0; }
+  .links { margin-top: 18px; font: 500 11px 'JetBrains Mono', monospace; letter-spacing: 0.14em; text-transform: uppercase; }
+  .links a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--ink); padding-bottom: 2px; margin-right: 20px; }
+  .links a:hover { color: var(--ok); border-bottom-color: var(--ok); }
 
   #tally { top: 40px; right: 48px; text-align: right; }
   .big { font: 400 96px/0.9 'Instrument Serif', serif; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -77,6 +81,7 @@
   <div class="eyebrow">ssik · analytical inverse kinematics</div>
   <h1>Every answer,<br><em>at once.</em></h1>
   <p class="lede">Grab the hand and move it. Every ghost is another exact way the arm reaches the same pose, solved in closed form, in your browser.</p>
+  <nav class="links"><a href="docs/">Documentation</a><a href="https://github.com/personalrobotics/ssik">GitHub</a><a href="docs/quickstart/">pip install ssik</a></nav>
 </header>
 <div id="tally" class="chrome hide">
   <div class="big" id="n-all">–</div>
