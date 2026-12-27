@@ -1,0 +1,34 @@
+# The interactive page
+
+`scripts/build_web.py --out <dir>` builds the page into a static site and checks it; its docstring has the details. The code is two layers.
+
+**The viewer** (`viewer/`, and `scripts/web_arm.py` to export arms) draws MuJoCo arms with three.js. It has no ssik code, so another project can copy it as is.
+
+| File | What it does |
+|---|---|
+| `scripts/web_arm.py` | Exports a MuJoCo model to `arm.json` (kinematic tree and drawn geoms) and `arm.glb` (meshes). `geom_poses` gives MuJoCo's poses to check against. |
+| `viewer/kinematics.js` | Poses every geom at joint angles q, as `mj_kinematics` does for a tree of hinges. |
+| `viewer/arm.js` | Loads an arm and makes drawn copies (a solid arm, ghosts), each posed with `copy.pose(q)`. |
+| `viewer/stage.js` | Renderer, camera, lights and floor, with a z-up `world` group. |
+| `viewer/gizmo.js` | A draggable end-effector target, restyled to a palette. |
+| `viewer/materials.js` | The solid and ghost materials. |
+
+A minimal page:
+
+```js
+const stage = createStage(document.getElementById('view'));
+const { meta, glb } = await fetchArm('arms/panda/');
+const arm = await loadArm(meta, glb);
+const solid = arm.copy(stage.world, () => porcelain(), { shadow: true });
+solid.pose(new Array(arm.dof).fill(0));
+stage.frame(solid.meshes);
+stage.start();
+```
+
+**The ssik page**:
+- `ssik_web.cc` is ssik's generated solvers as a C ABI, compiled to `ssik.wasm`.
+- `solver.js` wraps that ABI in plain arrays.
+- `app.js` is the page itself.
+- `check.mjs` runs `solver.js` and `viewer/kinematics.js` under Node, so the build can compare them with the Python prebuilts and with MuJoCo.
+
+To show another solver, replace this layer and keep the viewer.

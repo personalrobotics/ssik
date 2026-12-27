@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ssik — every answer at once</title>
+<link rel="icon" href="docs/assets/images/favicon.png">
+<!-- Self-hosted fonts (scripts/build_web.py copies them from the pinned Fontsource
+     packages). The headline's fonts are preloaded; the rest swap in when ready. -->
+<link rel="preload" href="fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jetbrains-mono-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: 'Instrument Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/instrument-serif-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/instrument-serif-latin-400-italic.woff2) format('woff2'); }
+  @font-face { font-family: Inter; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/inter-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: Inter; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/inter-latin-500-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2'); }
+
+  /* --frame tells app.js where the arm should sit: the whole window (full),
+     the larger of the free band and the free column between the text (auto),
+     between the header and the bottom panel (stacked), or between the left
+     column and the right panel (side). */
+  :root { --paper: #f2eee6; --paper-2: #e6dfd2; --ink: #1d2430; --muted: #7a8190; --ok: #2f5bd3; --bad: #d9573b; --frame: full; }
+  html, body { margin: 0; height: 100%; color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; overflow: hidden;
+    overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+    background: radial-gradient(120% 90% at 55% 40%, #fbf9f4 0%, var(--paper) 55%, var(--paper-2) 100%); }
+  #view { position: fixed; inset: 0; }
+  canvas { display: block; touch-action: none; }
+  .chrome { position: fixed; pointer-events: none; }
+  .chrome a, .chrome button, .chrome input { pointer-events: auto; }
+  button { font: inherit; color: inherit; }
+  #panel { display: contents; pointer-events: none; }
+
+  header { top: 40px; left: 48px; max-width: 520px; }
+  .eyebrow { font: 500 11px/1 'JetBrains Mono', monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 400 64px/0.98 'Instrument Serif', serif; margin: 14px 0 18px; letter-spacing: -0.015em; }
+  h1 em { color: var(--ok); }
+  .lede { color: #3b4350; max-width: 380px; margin: 0; }
+  .links { margin-top: 18px; font: 500 11px 'JetBrains Mono', monospace; letter-spacing: 0.14em; text-transform: uppercase; }
+  .links a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--ink); padding-bottom: 2px; margin-right: 20px; white-space: nowrap; }
+  .links a:hover { color: var(--ok); border-bottom-color: var(--ok); }
+
+  #tally { top: 40px; right: 48px; text-align: right; }
+  .big { font: 400 96px/0.9 'Instrument Serif', serif; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .cap { font: 500 11px/1.5 'JetBrains Mono', monospace; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
+  .cap b { color: var(--ok); font-weight: 500; }
+  #timing { font: 400 12px 'JetBrains Mono', monospace; color: var(--muted); margin-top: 18px; }
+  #status { font: italic 400 20px 'Instrument Serif', serif; color: var(--bad); margin-top: 10px; min-height: 26px; }
+  #note { font: italic 400 19px/1.3 'Instrument Serif', serif; color: #3b4350; max-width: 300px; margin: 14px 0 0 auto; }
+  #mode { margin-top: 14px; font: 500 11px 'JetBrains Mono', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  #mode button { border: 0; background: none; padding: 0 0 3px; margin-left: 12px; cursor: pointer; letter-spacing: inherit; text-transform: inherit; color: var(--muted); border-bottom: 1px solid transparent; }
+  #mode button.on { color: var(--ink); border-bottom-color: var(--ink); }
+  #elbow { left: 50%; transform: translateX(-50%); bottom: 104px; width: min(420px, 40vw); text-align: center; transition: opacity 0.4s; }
+  #elbow label { display: block; font: 500 10px 'JetBrains Mono', monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  #elbow input { width: 100%; margin: 0; -webkit-appearance: none; appearance: none; background: transparent; height: 22px; cursor: pointer; }
+  #elbow input::-webkit-slider-runnable-track { height: 1px; background: var(--ink); opacity: 0.5; }
+  #elbow input::-moz-range-track { height: 1px; background: var(--ink); opacity: 0.5; }
+  #elbow input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ok); margin-top: -7px; box-shadow: 0 0 0 5px rgba(47,91,211,0.15); }
+  #elbow input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 5px rgba(47,91,211,0.15); }
+  #elbow.off { opacity: 0; } #elbow.off input { pointer-events: none; }
+
+  #arms { left: 48px; bottom: 40px; display: flex; gap: 28px; align-items: baseline; }
+  #arms button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted);
+    font: 400 28px 'Instrument Serif', serif; transition: color 0.2s; }
+  #arms button:hover { color: var(--ink); }
+  #arms button.on { color: var(--ink); text-decoration: underline; text-underline-offset: 8px; text-decoration-thickness: 1px; }
+  #arms button small { font: 500 10px 'JetBrains Mono', monospace; letter-spacing: 0.14em; margin-left: 8px; vertical-align: 6px; }
+
+  /* Move / rotate and next-solution buttons: for touch screens, which have no keys. */
+  #tools { display: none; left: 50%; transform: translateX(-50%); bottom: 34px; gap: 8px; align-items: center; }
+  #tools button { border: 1px solid rgba(29,36,48,0.35); background: rgba(251,249,244,0.7); border-radius: 999px; min-height: 40px; padding: 0 16px;
+    font: 500 11px 'JetBrains Mono', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  #tools button.on { background: var(--ink); border-color: var(--ink); color: #fbf9f4; }
+  #tools .seg { display: flex; } #tools .seg button:first-child { border-radius: 999px 0 0 999px; } #tools .seg button:last-child { border-radius: 0 999px 999px 0; margin-left: -1px; }
+
+  footer { right: 48px; bottom: 44px; font: 400 12px 'JetBrains Mono', monospace; color: var(--muted); text-align: right; }
+  footer kbd { font: inherit; color: var(--ink); }
+  footer .touch { display: none; }
+  .dot-ok { color: var(--ok); } .dot-bad { color: var(--bad); }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font: italic 400 32px 'Instrument Serif', serif; color: var(--muted); }
+  .hide { opacity: 0; } .chrome { transition: opacity 0.8s; }
+
+  /* Touch screens: buttons instead of key hints, and a bigger slider thumb. */
+  @media (hover: none) and (pointer: coarse) {
+    #tools { display: flex; }
+    footer .keys { display: none; } footer .touch { display: block; }
+    #elbow input { height: 40px; }
+    /* Finger-sized hit areas without moving anything. */
+    .links a, #mode button, #arms button { position: relative; }
+    .links a::before, #mode button::before, #arms button::before { content: ''; position: absolute; inset: -10px -6px; }
+    #elbow input::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -13px; }
+    #elbow input::-moz-range-thumb { width: 26px; height: 26px; }
+  }
+
+  /* Narrower desktops and tablets: keep the header and the tally apart. */
+  @media (max-width: 1100px) {
+    :root { --frame: auto; }
+    header { max-width: 380px; } h1 { font-size: 54px; } .lede { max-width: 340px; }
+    #tally { max-width: 330px; } #note { max-width: 290px; }
+  }
+
+  /* Phones held upright: the header on top, one panel at the bottom, the arm between. */
+  @media (max-width: 760px) and (min-height: 501px) {
+    :root { --frame: stacked; }
+    header { top: calc(16px + env(safe-area-inset-top)); left: 16px; right: 16px; max-width: none; }
+    .eyebrow { font-size: 10px; letter-spacing: 0.16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    h1 { font-size: clamp(34px, 10vw, 44px); margin: 8px 0 6px; }
+    .lede { display: none; }
+    .links { margin-top: 0; display: flex; flex-wrap: wrap; column-gap: 18px; }
+    .links a { margin: 0; border: 0; padding: 12px 0; text-decoration: underline; text-underline-offset: 4px; }
+
+    #panel { display: grid; position: fixed; left: 0; right: 0; bottom: 0; grid-template-columns: 1fr auto;
+      grid-template-areas: "tally tally" "elbow elbow" "arms tools" "foot foot"; align-items: center; gap: 8px 12px;
+      padding: 24px 16px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(to bottom, rgba(242,238,230,0), rgba(242,238,230,0.92) 24px); }
+    #panel > .chrome { position: static; transform: none; width: auto; max-width: none; }
+    #tally { grid-area: tally; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; text-align: left; }
+    .big { grid-row: span 2; font-size: 56px; line-height: 1; }
+    .cap { margin: 0; font-size: 10px; letter-spacing: 0.12em; min-height: 3em; }
+    #mode { margin: 0; font-size: 10px; }
+    #mode .show-label { display: none; }
+    #mode button { padding: 10px 0 4px; margin: 0 14px 0 0; }
+    #note, #timing { display: none; }
+    #status { grid-column: 1 / -1; margin: 4px 0 0; min-height: 0; font-size: 17px; }
+    #status:empty { display: none; }
+    #elbow { grid-area: elbow; }
+    #elbow label { margin-bottom: 0; font-size: 9px; }
+    #arms { grid-area: arms; gap: 20px; }
+    #arms button { font-size: 24px; padding: 6px 0; }
+    #tools { grid-area: tools; }
+    footer { grid-area: foot; text-align: left; font-size: 11px; }
+    footer .keys { display: none; }
+    body:not([data-mode=all]) footer .legend { display: none; }
+    body[data-arm=z1] #elbow { display: none; }
+  }
+  @media (max-width: 430px) and (min-height: 501px) {
+    .links a[href="docs/quickstart/"] { display: none; }
+    #panel { grid-template-areas: "tally tally" "elbow elbow" "arms arms" "tools tools" "foot foot"; }
+    #tools { justify-content: flex-start; }
+  }
+
+  /* Phones on their side (and other short windows): text on the left, the panel on the right. */
+  @media (max-height: 500px) {
+    :root { --frame: side; }
+    header { top: calc(12px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); max-width: 26vw; }
+    .eyebrow { font-size: 9px; letter-spacing: 0.14em; }
+    h1 { font-size: 32px; margin: 6px 0 4px; }
+    .lede { display: none; }
+    .links { margin-top: 0; display: flex; flex-direction: column; align-items: flex-start; }
+    .links a { margin: 0; border: 0; padding: 7px 0; text-decoration: underline; text-underline-offset: 4px; }
+    #arms { left: calc(16px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); gap: 18px; }
+    #arms button { font-size: 24px; padding: 6px 0; }
+
+    #panel { display: grid; position: fixed; top: 0; bottom: 0; right: 0; width: min(320px, 38vw); align-content: end;
+      grid-template-areas: "tally" "elbow" "tools" "foot"; gap: 10px;
+      padding: 12px calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 12px; }
+    #panel > .chrome:not(#arms) { position: static; transform: none; width: auto; max-width: none; }
+    #tally { grid-area: tally; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; text-align: left; }
+    .big { grid-row: span 2; font-size: 52px; line-height: 1; }
+    .cap { margin: 0; font-size: 10px; letter-spacing: 0.12em; min-height: 3em; }
+    #mode { margin: 0; font-size: 10px; }
+    #mode .show-label { display: none; }
+    #mode button { padding: 8px 0 4px; margin: 0 14px 0 0; }
+    #note, #timing { display: none; }
+    #status { grid-column: 1 / -1; margin: 2px 0 0; min-height: 0; font-size: 16px; }
+    #status:empty { display: none; }
+    #elbow { grid-area: elbow; }
+    #elbow label { margin-bottom: 0; font-size: 9px; }
+    #tools { grid-area: tools; justify-content: flex-end; }
+    footer { grid-area: foot; font-size: 11px; }
+    footer .keys { display: none; }
+    body:not([data-mode=all]) footer .legend { display: none; }
+    body[data-arm=z1] #elbow { display: none; }
+  }
+</style>
+<script>
+  // Start the big downloads now, in parallel with app.js; app.js picks them up.
+  window.__early = (() => {
+    const key = new URLSearchParams(location.search).get('arm') || 'panda';
+    const get = (url, as) => fetch(url).then((r) => (r.ok ? r[as]() : null)).catch(() => null);
+    return { key, wasm: get('ssik.wasm', 'arrayBuffer'), json: get(`arms/${key}/arm.json`, 'json'), glb: get(`arms/${key}/arm.glb`, 'arrayBuffer') };
+  })();
+</script>
+<link rel="modulepreload" href="ssik.js">
+</head>
+<body>
+<div id="view"></div>
+<div id="loading">Loading…</div>
+<header class="chrome">
+  <div class="eyebrow">ssik · analytical inverse kinematics</div>
+  <h1>Every answer,<br><em>at once.</em></h1>
+  <p class="lede">Grab the hand and move it. Every ghost is another exact way the arm reaches the same pose, solved in closed form, in your browser.</p>
+  <nav class="links"><a href="docs/">Documentation</a><a href="https://github.com/personalrobotics/ssik">GitHub</a><a href="docs/quickstart/">pip install ssik</a></nav>
+</header>
+<div id="panel">
+  <div id="tally" class="chrome hide">
+    <div class="big" id="n-all">–</div>
+    <div class="cap" id="cap"></div>
+    <div id="mode"><span class="show-label">show</span> <button data-mode="limits" class="on">within limits</button><button data-mode="all">all branches</button></div>
+    <div id="note"></div>
+    <div id="timing"></div>
+    <div id="status"></div>
+  </div>
+  <div id="elbow" class="chrome hide off">
+    <label for="elbow-t">Swing the elbow · the hand stays still</label>
+    <input id="elbow-t" type="range" min="0" max="1" step="0.0005" value="0.5">
+  </div>
+  <nav id="arms" class="chrome hide"></nav>
+  <div id="tools" class="chrome hide">
+    <div class="seg"><button data-tool="translate" class="on">Move</button><button data-tool="rotate">Rotate</button></div>
+    <button data-tool="next" title="Next solution within limits">Next ↻</button>
+  </div>
+  <footer class="chrome hide">
+    <div class="keys">drag the handle · <kbd>E</kbd> rotate · <kbd>W</kbd> move · <kbd>C</kbd> switch branch · <kbd>A</kbd> all / within limits</div>
+    <div class="touch">drag the handle · pinch to zoom</div>
+    <div class="legend"><span class="dot-ok">●</span> within limits &nbsp; <span class="dot-bad">●</span> outside</div>
+  </footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

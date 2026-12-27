@@ -1,6 +1,6 @@
 site_name: ssik
 site_description: Analytical inverse kinematics for 6R and 7R revolute robot arms
-site_url: https://personalrobotics.github.io/ssik/
+site_url: https://personalrobotics.github.io/ssik/docs/
 repo_url: https://github.com/personalrobotics/ssik
 repo_name: personalrobotics/ssik
 edit_uri: edit/main/docs/
