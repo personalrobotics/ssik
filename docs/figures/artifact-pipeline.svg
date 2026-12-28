@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">What ssik does once per robot, and what it does on every call</title>
+  <desc id="desc">Once per robot, ssik build reads a URDF, classifies its joint geometry, chooses a solver and specializes its algebra, and writes an artifact: a Python module and a C++ header. On every call, the artifact's solve function takes a target pose, computes candidate joint configurations numerically, checks each against the robot's forward kinematics, and returns the solutions that pass.</desc>
+  <defs>
+    <marker id="arrow-ink" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+    <style>
+      .eyebrow { font: 600 14px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; letter-spacing: 1.3px; fill: #64748b; }
+      .label { font: 600 20px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #17212b; }
+      .body { font: 400 15px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #475569; }
+      .small { font: italic 400 15px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #5c6773; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="300" rx="24" fill="#fafaf7"/>
+  <text x="241" y="70" text-anchor="middle" class="eyebrow">ONCE PER ROBOT</text>
+  <path d="M24 84 L458 84" stroke="#6d5aae" stroke-width="2"/>
+  <text x="955" y="70" text-anchor="middle" class="eyebrow">ON EVERY CALL</text>
+  <path d="M738 84 L1172 84" stroke="#b45309" stroke-width="2"/>
+  <rect x="24" y="120" width="196" height="140" rx="14" fill="#e8f0f6" stroke="#2f5d7e" stroke-width="2"/>
+  <text x="122" y="158" text-anchor="middle" class="label">Robot description</text>
+  <text x="122" y="186" text-anchor="middle" class="body">URDF, MJCF, or</text>
+  <text x="122" y="206" text-anchor="middle" class="body">a parameter table</text>
+  <path d="M220 190.0 L258 190.0" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow-ink)"/>
+  <rect x="262" y="120" width="196" height="140" rx="14" fill="#eeeaf8" stroke="#6d5aae" stroke-width="2"/>
+  <text x="360" y="158" text-anchor="middle" class="label">ssik build</text>
+  <text x="360" y="186" text-anchor="middle" class="body">classify the geometry,</text>
+  <text x="360" y="206" text-anchor="middle" class="body">choose a solver,</text>
+  <text x="360" y="226" text-anchor="middle" class="body">specialize its algebra</text>
+  <path d="M458 190.0 L496 190.0" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow-ink)"/>
+  <rect x="500" y="120" width="196" height="140" rx="14" fill="#e8f0f6" stroke="#2f5d7e" stroke-width="2"/>
+  <text x="598" y="158" text-anchor="middle" class="label">Artifact</text>
+  <text x="598" y="186" text-anchor="middle" class="body">&lt;arm&gt;_ik.py and</text>
+  <text x="598" y="206" text-anchor="middle" class="body">&lt;arm&gt;_ik.hpp</text>
+  <path d="M696 190.0 L734 190.0" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow-ink)"/>
+  <rect x="738" y="120" width="196" height="140" rx="14" fill="#fef0dc" stroke="#b45309" stroke-width="2"/>
+  <text x="836" y="158" text-anchor="middle" class="label">solve(T)</text>
+  <text x="836" y="186" text-anchor="middle" class="body">numerical roots,</text>
+  <text x="836" y="206" text-anchor="middle" class="body">each checked by FK</text>
+  <path d="M934 190.0 L972 190.0" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow-ink)"/>
+  <rect x="976" y="120" width="196" height="140" rx="14" fill="#e3f3f0" stroke="#0f766e" stroke-width="3"/>
+  <text x="1074" y="158" text-anchor="middle" class="label">Solutions</text>
+  <text x="1074" y="186" text-anchor="middle" class="body">every branch</text>
+  <text x="1074" y="206" text-anchor="middle" class="body">that passes</text>
+</svg>

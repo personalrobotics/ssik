@@ -50,7 +50,7 @@ _MANIFEST = load_manifest()
 # They are calibrated to the arm's *worst-case* FK residual under a 200-pose
 # Hypothesis-style sweep (the 500-pose @given run goes harder, so the
 # ceiling carries a 3-5x margin above what 200-pose sampling sees). The
-# README EAIK comparison table reports the *averaged* max FK across 100
+# EAIK comparison table (docs/comparison.md) reports the *averaged* max FK across 100
 # canonical poses; for some 7R arms that average is materially better than
 # the worst case under aggressive non-singular fuzzing. The bulletproof
 # claim is "every returned IK FK-closes within the ceiling"; per-arm

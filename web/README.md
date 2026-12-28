@@ -12,7 +12,7 @@
 | `viewer/stage.js` | Renderer, camera, lights and floor, with a z-up `world` group. |
 | `viewer/gizmo.js` | A draggable end-effector target, restyled to a palette. |
 | `viewer/materials.js` | The solid and ghost materials. |
-| `viewer/collision.js` | Self-collision through MuJoCo itself (`collide.wasm`, about 290 KB, built from `mujoco_collide.cc`), on the `collision.mjb` that `web_arm.export_collision` writes. Load it only when it's needed. |
+| `viewer/collision.js` | Self-collision through MuJoCo itself (`collide.wasm`, about 440 KB gzipped, built from `mujoco_collide.cc`), on the `collision.mjb` that `web_arm.export_collision` writes. Load it only when it's needed. |
 
 A minimal page:
 

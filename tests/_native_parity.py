@@ -181,7 +181,7 @@ RUNNER_DEPENDENT_CELLS = frozenset(
 )
 
 # a. FK closure every returned solution must meet: the default policy's
-# acceptance gate, documented in README ("How to read fk_residual"). Some
+# acceptance gate, documented in docs/tuning.md ("How to read fk_residual"). Some
 # solvers gate tighter internally, but the +-pi representative snap (#601)
 # runs after that gate and may move a joint by up to 1e-6.
 FK_TOL = DEFAULT_TOLERANCE_POLICY.subproblem_numerical

@@ -7,7 +7,7 @@
 //   const panda = collider.add(await (await fetch('arms/panda/collision.mjb')).arrayBuffer());
 //   panda.collides(q)   // q in arm.json's joint order
 //
-// It is about 290 KB gzipped, so load it only when someone asks for it.
+// It is about 440 KB gzipped, so load it only when someone asks for it.
 
 export async function loadCollider(moduleUrl) {
   const { default: load } = await import(moduleUrl);

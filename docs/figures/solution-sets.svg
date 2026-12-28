@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
+  <title id="title">What one call to solve() returns</title>
+  <desc id="desc">Left, a six-joint arm: the solutions at a pose are finitely many isolated configurations, at most 16, and solve() returns each once. Middle, a seven-joint arm: each branch of solutions is a curve of configurations; solve() returns samples along each curve and ssik.chart returns the curve itself. Right, a joint whose limits span more than a full turn: one geometric branch appears at joint coordinates a full turn apart, both inside the limits.</desc>
+  <defs>
+    <style>
+      .eyebrow { font: 600 14px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; letter-spacing: 1.3px; fill: #64748b; }
+      .label { font: 600 19px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #17212b; }
+      .body { font: 400 15px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #475569; }
+      .axis { font: italic 400 14px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #64748b; }
+      .note { font: italic 400 14px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="340" rx="24" fill="#fafaf7"/>
+
+  <text x="210" y="34" text-anchor="middle" class="eyebrow">SIX JOINTS</text>
+  <rect x="40" y="50" width="340" height="190" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="54" y="74" class="axis">joint space</text>
+  <circle cx="95" cy="110" r="7" fill="#0f766e"/>
+  <circle cx="150" cy="190" r="7" fill="#0f766e"/>
+  <circle cx="205" cy="135" r="7" fill="#0f766e"/>
+  <circle cx="262" cy="92" r="7" fill="#0f766e"/>
+  <circle cx="302" cy="182" r="7" fill="#0f766e"/>
+  <circle cx="345" cy="120" r="7" fill="#0f766e"/>
+  <circle cx="120" cy="155" r="7" fill="#0f766e"/>
+  <circle cx="240" cy="210" r="7" fill="#0f766e"/>
+  <text x="210" y="272" text-anchor="middle" class="label">Isolated solutions</text>
+  <text x="210" y="296" text-anchor="middle" class="body">at most 16; solve() returns each once</text>
+
+  <text x="600" y="34" text-anchor="middle" class="eyebrow">SEVEN JOINTS</text>
+  <rect x="430" y="50" width="340" height="190" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="444" y="74" class="axis">joint space</text>
+  <path d="M470 150 C470 100, 550 90, 580 120 C610 150, 590 210, 540 212 C495 214, 470 190, 470 150" fill="none" stroke="#2f5d7e" stroke-width="2.5"/>
+  <path d="M630 88 C675 96, 712 128, 728 172" fill="none" stroke="#2f5d7e" stroke-width="2.5"/>
+  <path d="M602 210 C642 182, 692 200, 742 208" fill="none" stroke="#2f5d7e" stroke-width="2.5"/>
+  <circle cx="470.0" cy="150.0" r="6" fill="#0f766e"/>
+  <circle cx="491.9" cy="113.3" r="6" fill="#0f766e"/>
+  <circle cx="538.1" cy="103.3" r="6" fill="#0f766e"/>
+  <circle cx="580.0" cy="120.0" r="6" fill="#0f766e"/>
+  <circle cx="594.1" cy="156.7" r="6" fill="#0f766e"/>
+  <circle cx="579.3" cy="193.9" r="6" fill="#0f766e"/>
+  <circle cx="540.0" cy="212.0" r="6" fill="#0f766e"/>
+  <circle cx="501.9" cy="205.7" r="6" fill="#0f766e"/>
+  <circle cx="478.1" cy="184.3" r="6" fill="#0f766e"/>
+  <circle cx="630.0" cy="88.0" r="6" fill="#0f766e"/>
+  <circle cx="662.0" cy="98.3" r="6" fill="#0f766e"/>
+  <circle cx="689.9" cy="116.5" r="6" fill="#0f766e"/>
+  <circle cx="712.3" cy="141.4" r="6" fill="#0f766e"/>
+  <circle cx="728.0" cy="172.0" r="6" fill="#0f766e"/>
+  <circle cx="602.0" cy="210.0" r="6" fill="#0f766e"/>
+  <circle cx="633.7" cy="196.8" r="6" fill="#0f766e"/>
+  <circle cx="668.2" cy="195.5" r="6" fill="#0f766e"/>
+  <circle cx="704.7" cy="201.0" r="6" fill="#0f766e"/>
+  <circle cx="742.0" cy="208.0" r="6" fill="#0f766e"/>
+  <text x="600" y="272" text-anchor="middle" class="label">A curve per branch</text>
+  <text x="600" y="296" text-anchor="middle" class="body">solve() samples it; ssik.chart returns it</text>
+
+  <text x="990" y="34" text-anchor="middle" class="eyebrow">A JOINT WITH LIMITS ±2π</text>
+  <rect x="820" y="50" width="340" height="190" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="834" y="74" class="axis">one joint's angle</text>
+  <rect x="860.0" y="159" width="260.0" height="18" rx="4" fill="#e8f0f6" stroke="#2f5d7e" stroke-width="1.5"/>
+  <line x1="838" y1="168" x2="1142" y2="168" stroke="#334155" stroke-width="1.5"/>
+  <line x1="860.0" y1="154" x2="860.0" y2="182" stroke="#334155" stroke-width="1.5"/>
+  <text x="860.0" y="204" text-anchor="middle" class="axis">−2π</text>
+  <line x1="990.0" y1="154" x2="990.0" y2="182" stroke="#334155" stroke-width="1.5"/>
+  <text x="990.0" y="204" text-anchor="middle" class="axis">0</text>
+  <line x1="1120.0" y1="154" x2="1120.0" y2="182" stroke="#334155" stroke-width="1.5"/>
+  <text x="1120.0" y="204" text-anchor="middle" class="axis">2π</text>
+  <path d="M969.3 156 C989.3 106, 1079.3 106, 1099.3 156" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="1034.3" y="112" text-anchor="middle" class="note">a full turn: the same posture</text>
+  <circle cx="969.3" cy="168" r="7" fill="#0f766e"/>
+  <circle cx="1099.3" cy="168" r="7" fill="#0f766e"/>
+  <text x="990.0" y="230" text-anchor="middle" class="axis">joint limits</text>
+  <text x="990" y="272" text-anchor="middle" class="label">Repeated coordinates</text>
+  <text x="990" y="296" text-anchor="middle" class="body">one branch, a full turn apart</text>
+</svg>

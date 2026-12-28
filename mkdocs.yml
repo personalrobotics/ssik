@@ -59,6 +59,10 @@ markdown_extensions:
   - pymdownx.tasklist:
       custom_checkbox: true
 
+validation:
+  links:
+    anchors: warn
+
 plugins:
   - search
   - mkdocstrings:
@@ -79,11 +83,20 @@ nav:
   - Home: index.md
   - Getting started:
       - Quickstart: quickstart.md
+      - The interactive page: web.md
       - Setting up your robot: setting_up_your_robot.md
       - Teleoperation: teleop.md
+  - Guides:
+      - Artifacts and prebuilt arms: artifacts.md
+      - What solve() returns: solutions.md
+      - Tuning: tuning.md
+      - Using ssik from C++: cpp.md
   - Reference:
       - Architecture: architecture.md
+      - Reliability: reliability.md
+      - How it compares: comparison.md
       - Arm coverage: arm_coverage.md
+      - Native benchmark: native_benchmark.md
       - API reference: api.md
       - Solver specs:
           - SRS 7R (Singh-Kreutz): specs/srs_7r_singh_kreutz.md
@@ -91,5 +104,7 @@ nav:
           - HP robustness notes: specs/hp_robustness_investigation.md
           - Solver data (C++ consumers): specs/solver_data.md
   - Project:
+      - Documentation guide: documentation.md
+      - Figures: figures/README.md
       - Semver policy: semver_policy.md
       - "ADR-0001: Python is the compiler": adr/0001-python-is-the-compiler.md

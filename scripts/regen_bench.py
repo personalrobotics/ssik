@@ -1,6 +1,6 @@
 """Regenerate per-arm benchmark numbers in ``MANIFEST.toml`` -- both ssik's own
 ``solve()`` (the ``[bench]`` block) and the EAIK comparison (the ``[eaik]``
-block), which together drive the README tables.
+block), which together drive the comparison and coverage tables in the docs.
 
 Benchmarking a prebuilt arm used to be hand work: measure ssik ``solve()``,
 separately run EAIK, then hand-edit the manifest / a lookup table in
@@ -458,7 +458,7 @@ def main() -> int:
         print("running regen_docs.py")
         subprocess.run([sys.executable, str(Path(__file__).parent / "regen_docs.py")], check=True)
     else:
-        print("note: run scripts/regen_docs.py to refresh README/quickstart, or pass --docs")
+        print("note: run scripts/regen_docs.py to refresh the doc tables, or pass --docs")
     return 0
 
 
