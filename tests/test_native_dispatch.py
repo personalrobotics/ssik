@@ -126,10 +126,6 @@ def test_native_kwarg_accepted() -> None:
 # Options native does not implement, at a pose where honouring them changes the
 # answer. Each hook family is covered: 6R, thin-wrapper 7R and jointlock 7R.
 _Q_OPTIONS = [0.3, 0.5, -0.4, 0.2, 0.9, -0.1, 0.4]
-# Since UFCA solves the jointlock samples (#738), refinement changes nothing on
-# the Rizons, whose RR fallback rarely runs; the KR810's HP fallback still
-# refines, and at this pose (the parity gate's uniform/14) it doubles the set.
-_Q_KR810_REFINE = [-5.129296, 2.820756, -4.598846, 0.064842, 0.349921, -0.785662, 5.685127]
 _TIGHT = TolerancePolicy(subproblem_numerical=1e-15)
 
 
@@ -145,23 +141,48 @@ _TIGHT = TolerancePolicy(subproblem_numerical=1e-15)
         pytest.param(
             "rizon4_ik", {"policy": _TIGHT, "allow_rescue": False}, _Q_OPTIONS, id="rizon4-policy"
         ),
-        pytest.param(
-            "kassow_kr810_ik", {"allow_refinement": True}, _Q_KR810_REFINE, id="kr810-refinement"
-        ),
     ],
 )
 def test_non_default_options_run_the_python_path(
     arm_name: str, options: dict[str, Any], q: list[float]
 ) -> None:
-    """The default solve (native) honours a non-default ``policy`` or
-    ``allow_refinement`` by running the Python path, and returns exactly what
-    ``native=False`` returns (#625)."""
+    """The default solve (native) honours a non-default ``policy`` by running the
+    Python path, and returns exactly what ``native=False`` returns (#625)."""
     mod = importlib.import_module(f"ssik.prebuilt.{arm_name}")
     t = mod.fk(np.asarray(q[: len(mod._KB.joints)]))
     py = mod.solve(t, native=False, **options)
     # Premise: the option changes the answer here, so ignoring it is visible.
     assert not _set_match(py, mod.solve(t, native=False)), f"{arm_name}: option has no effect"
     got = mod.solve(t, **options)
+    assert len(got) == len(py)
+    for a, b in zip(got, py, strict=True):
+        assert np.array_equal(a.q, b.q)
+        assert a.refinement_used == b.refinement_used
+
+
+@pytest.mark.skipif(
+    not _native.native_available(),
+    reason="ssik._ssik_native not built (see scripts/build_cpp_ext.py --out-dir src/ssik)",
+)
+def test_refinement_runs_the_python_path(monkeypatch: Any) -> None:
+    """The default solve (native) honours ``allow_refinement=True`` by running the
+    Python path (#625). Asserted on the dispatch, not on the answer: the KR810
+    solves its poses without refinement, so both paths return the same set."""
+    mod = importlib.import_module("ssik.prebuilt.kassow_kr810_ik")
+    answered = []
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        sols = _native.try_native_jointlock_solve(*args, **kwargs)
+        answered.append(sols is not None)
+        return sols
+
+    monkeypatch.setattr(mod, "_try_native_jointlock_solve", spy)
+    t = mod.fk(np.asarray(_Q_OPTIONS))
+    mod.solve(t)
+    assert answered == [True]  # premise: native answers the default solve
+    got = mod.solve(t, allow_refinement=True)
+    assert answered == [True, False]
+    py = mod.solve(t, native=False, allow_refinement=True)
     assert len(got) == len(py)
     for a, b in zip(got, py, strict=True):
         assert np.array_equal(a.q, b.q)

@@ -10,13 +10,20 @@ at machine precision (1e-12) for 100 random q*.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+import ssik
 from ssik._kinbody import JointSpec, KinBody, build_kinbody
 from ssik.kinematics.poe_to_dh import poe_to_dh
+from ssik.prebuilt._manifest import load_manifest
+from ssik.solvers.jointlock.seven_r import _lock_joint
 from tests.fixtures.ur5 import ur5_specs
+
+_PREBUILT_6R = [name.removesuffix("_ik") for name, arm in load_manifest().items() if arm.dof == 6]
 
 
 def _rot_axis(axis: NDArray[np.float64], angle: float) -> NDArray[np.float64]:
@@ -184,3 +191,47 @@ def test_poe_to_dh_invariant_rr_arms(name: str, fixture: str, base: str, ee: str
     if not path.is_file():
         pytest.skip(f"fixture {fixture} not present")
     _assert_invariant(load_urdf_kinbody_normalized(path, base, ee), seed=5)
+
+
+# The geometries of #757. A 7R arm with one joint locked gives both: collinear
+# or offset parallel axes, and a flange off the last joint's axis.
+def test_poe_to_dh_invariant_parallel_axes_offset_along_their_length() -> None:
+    rows = [
+        (0.10, np.pi / 2, 0.30),
+        (0.40, 0.0, 0.05),
+        (0.35, 0.0, 0.0),
+        (0.0, np.pi / 2, 0.15),
+        (0.0, -np.pi / 2, 0.10),
+        (0.12, 0.0, 0.16),
+    ]
+    _assert_invariant(_dh_kb(rows), seed=3)
+
+
+@pytest.mark.parametrize("alpha6", [0.0, np.pi / 3, np.pi / 2, np.pi])
+def test_poe_to_dh_invariant_flange_off_last_axis(alpha6: float) -> None:
+    rows = [
+        (0.10, np.pi / 2, 0.30),
+        (0.40, 0.0, 0.0),
+        (0.35, 0.0, 0.0),
+        (0.0, np.pi / 2, 0.15),
+        (0.0, -np.pi / 2, 0.10),
+        (0.12, alpha6, 0.16),
+    ]
+    kb = _dh_kb(rows)
+    # Sideways of x_6, where one DH step can't put it.
+    offset = np.eye(4, dtype=np.float64)
+    offset[1, 3] = 0.05
+    last = kb.joints[-1]
+    joints = [*kb.joints[:-1], replace(last, T_right=last.T_right @ offset)]
+    _assert_invariant(replace(kb, joints=joints), seed=3)
+
+
+@pytest.mark.parametrize("arm", _PREBUILT_6R)
+def test_poe_to_dh_invariant_prebuilt_arms(arm: str) -> None:
+    _assert_invariant(ssik.Manipulator.from_prebuilt(arm).kinbody, seed=5, n=10)
+
+
+@pytest.mark.parametrize("locked", range(7))
+def test_poe_to_dh_invariant_locked_seven_r(locked: int) -> None:
+    kb = ssik.Manipulator.from_prebuilt("kr810").kinbody
+    _assert_invariant(_lock_joint(kb, locked, 0.0), seed=5, n=10)

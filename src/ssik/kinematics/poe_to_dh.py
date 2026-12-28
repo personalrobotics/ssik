@@ -11,7 +11,8 @@ matches POE FK at theta = q + theta_offset, where
 Frame placement (Spong "Robot Modeling and Control" \u00a73.2):
 
     z_i = axis of joint (i+1) in the world frame at q=0      (i = 0..n-1)
-    z_n = z-axis of the tool flange                          (free choice)
+    z_n = z-axis of the tool flange, or z_{n-1} if one DH step
+          can't reach the flange origin                      (free choice)
 
 Frame i origin is at the foot of the common perpendicular between z_{i-1}
 and z_i, on the z_i line. Frame i x-axis points along the common
@@ -132,7 +133,7 @@ def _line_line_perpendicular(
     if cross_norm < parallel_tol:
         # Parallel. foot1 = p1; foot2 is closest point on L_2 to p1.
         delta = p1 - p2
-        t2 = -_dot3(delta, d2)
+        t2 = _dot3(delta, d2)
         foot2 = p2 + t2 * d2
         return p1.copy(), foot2, True
     n2 = _dot3(cross, cross)
@@ -187,7 +188,7 @@ def poe_to_dh(kb: KinBody) -> DhWithOffset:
     # - z_n: tool flange z-axis (from T_home rotation block)
     # - origin_i for i=1..n-1: foot of common perpendicular between z_{i-1} and
     #   z_i, on z_i's line.
-    # - origin_n: tool flange origin = T_home[:3, 3]
+    # - origin_n: tool flange origin = T_home[:3, 3], if one DH step reaches it
     # - origin_0: free choice on z_0's line; we pick origins_world[0] (the
     #   actual joint-1 origin in world coords) so that for arms with joint 1
     #   at world origin (UR5-style) we recover the conventional placement.
@@ -275,6 +276,17 @@ def poe_to_dh(kb: KinBody) -> DhWithOffset:
             x_proj = ref - _dot3(ref, z_n) * z_n
             x_proj_norm = _norm3(x_proj)
         x_axes.append(x_proj / x_proj_norm)
+    # One DH step only reaches an origin that is d along z_{n-1} plus a along
+    # x_n. If the flange origin is anywhere else, frame n goes on joint n's axis
+    # instead and t_post carries the fixed offset to the flange (#757).
+    z_last = z_axes[n - 1]
+    delta = o_n - origins[-1]
+    along = _dot3(delta, z_last)
+    miss = delta - along * z_last - _dot3(delta, x_axes[n]) * x_axes[n]
+    if _norm3(miss) > 1e-9:
+        z_axes[n] = z_last.copy()
+        x_axes[n] = x_axes[n - 1].copy()
+        o_n = origins[-1] + along * z_last
     origins.append(o_n)
 
     # Compute (alpha_i, a_i, d_i, theta_offset_i) for i=1..n, transitioning
