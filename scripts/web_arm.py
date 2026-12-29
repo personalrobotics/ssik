@@ -151,31 +151,139 @@ def geom_poses(
     return data.geom_xpos[drawn].copy(), data.geom_xmat[drawn].copy()
 
 
-def export_collision(xml: Path, joints: list[int], out: Path) -> Path:
-    """Write out/collision.mjb: the model at xml with only its collision geoms.
+def _rotation_between(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The smallest rotation taking unit vector a onto unit vector b (a . b > 0)."""
+    v, c = np.cross(a, b), float(a @ b)
+    k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + k + k @ k / (1.0 + c)
+
+
+def _pose(data: mujoco.MjData, body: int) -> np.ndarray:
+    t = np.eye(4)
+    t[:3, :3] = data.xmat[body].reshape(3, 3)
+    t[:3, 3] = data.xpos[body]
+    return t
+
+
+def snap_joints(
+    spec: mujoco.MjSpec,
+    joints: list[str],
+    lines: list[tuple[np.ndarray, np.ndarray]],
+    max_shift: float,
+    max_tilt: float,
+) -> list[dict]:
+    """Move each joint's body so the joint's axis lies on the given line; return the moves.
+
+    For a model whose kinematics are close to, but not exactly, another
+    description of the same arm (say a URDF with unrounded link lengths): after
+    the snap, every joint axis at q = 0 lies on its line, so the model's
+    forward kinematics are the other description's, up to a constant tool
+    offset, while each link's geoms stay where they were on the link.
+
+    joints are joint names in chain order (each on its own body, the first
+    body's parent being the arm's base). lines[i] is (a point, a unit
+    direction) for joint i at q = 0, in the base body's frame. Each joint's
+    body is rotated about the joint's anchor until its axis is parallel to the
+    line, then translated onto the nearest point of the line; the body's
+    descendants come along, and are snapped in turn. A move larger than
+    max_shift (metres) or max_tilt (radians) means the line is not this
+    joint's, and is refused. spec is edited in place.
+    """
+    moves = []
+    for i, (name, (p_t, a_t)) in enumerate(zip(joints, lines, strict=True)):
+        model = spec.compile()
+        data = mujoco.MjData(model)
+        mujoco.mj_kinematics(model, data)
+        j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        body = int(model.jnt_bodyid[j])
+        if i == 0:
+            base_body = int(model.body_parentid[body])
+        base = _pose(data, base_body)
+        to_base = np.linalg.inv(base)
+        p = to_base[:3, :3] @ data.xanchor[j] + to_base[:3, 3]
+        a = to_base[:3, :3] @ data.xaxis[j]
+        a_t = np.asarray(a_t, float) / np.linalg.norm(a_t)
+        if a @ a_t <= 0:
+            raise SystemExit(f"joint {name}: its axis points away from its line")
+        r = _rotation_between(a, a_t)
+        p_new = p_t + a_t * ((p - p_t) @ a_t)  # the line's point nearest the anchor
+        move = np.eye(4)  # in the base frame: rotate about the anchor, then translate
+        move[:3, :3] = r
+        move[:3, 3] = p_new - r @ p
+        shift = float(np.linalg.norm(p_new - p))
+        tilt = float(np.arccos(np.clip(a @ a_t, -1.0, 1.0)))
+        if shift > max_shift or tilt > max_tilt:
+            raise SystemExit(
+                f"joint {name}: snapping it moves {shift:.2e} m and {np.degrees(tilt):.3f} deg, "
+                f"more than {max_shift:.1e} m / {np.degrees(max_tilt):.2f} deg"
+            )
+        world = base @ move @ to_base @ _pose(data, body)
+        parent = _pose(data, int(model.body_parentid[body]))
+        rel = np.linalg.inv(parent) @ world
+        quat = np.zeros(4)
+        mujoco.mju_mat2Quat(quat, rel[:3, :3].ravel())
+        b = spec.body(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, body))
+        b.pos = rel[:3, 3]
+        b.alt.type = mujoco.mjtOrientation.mjORIENTATION_QUAT
+        b.quat = quat
+        moves.append({"joint": name, "shift_m": shift, "tilt_rad": tilt})
+    return moves
+
+
+def _hull_meshes(spec: mujoco.MjSpec) -> None:
+    """Give each mesh geom in spec a mesh of only its convex hull's vertices.
+
+    MuJoCo collides a mesh by its convex hull, so contacts do not change, but
+    the model stops carrying the rest of the mesh (the Rizon 4's full-detail
+    collision meshes are 38k vertices, 4.5 MB gzipped). The hull vertices are
+    taken from the compiled model, in the frame the compiler moved the mesh
+    to, and the geom is given that frame's pose in its body.
+    """
+    model = spec.compile()
+    for g in [g for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH]:
+        mesh = int(model.geom_dataid[g.id])
+        adr = int(model.mesh_graphadr[mesh])
+        if adr < 0:
+            raise SystemExit(f"mesh geom {g.id} has no convex hull to collide with")
+        nvert = int(model.mesh_graph[adr])
+        hull = model.mesh_graph[adr + 2 + nvert : adr + 2 + 2 * nvert]
+        verts = model.mesh_vert[model.mesh_vertadr[mesh] + hull]
+        name = f"hull_{g.id}"
+        spec.add_mesh(name=name, uservert=verts.ravel().tolist())
+        g.meshname = name
+        g.pos = model.geom_pos[g.id].copy()
+        g.alt.type = mujoco.mjtOrientation.mjORIENTATION_QUAT
+        g.quat = model.geom_quat[g.id].copy()
+
+
+def export_collision(spec: mujoco.MjSpec, joints: list[int], out: Path) -> Path:
+    """Write out/collision.mjb: the model in spec with only its collision geoms.
 
     Drawn-only geoms (contype and conaffinity both 0), the meshes only they
-    use, textures and materials are removed; everything else, joints and
+    use, textures and materials are removed, and each collision mesh is cut
+    to its convex hull (_hull_meshes); everything else, joints and
     collision filtering included, is kept. joints are the arm's MuJoCo joint
-    ids in the order of its q, which must also be its qpos order.
+    ids in the order of its q, which must also be its qpos order. spec is not
+    changed.
     """
-    spec = mujoco.MjSpec.from_file(str(xml))
-    used = set()
+    spec = spec.copy()
     for g in list(spec.geoms):
         if g.contype == 0 and g.conaffinity == 0:
             spec.delete(g)
-        elif g.type == mujoco.mjtGeom.mjGEOM_MESH:
-            used.add(g.meshname)
+    _hull_meshes(spec)
+    used = {g.meshname for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH}
     for mesh in list(spec.meshes):
         if mesh.name not in used:
             spec.delete(mesh)
+    for item in [*spec.geoms, *spec.sites]:
+        item.material = ""
     for item in [*spec.textures, *spec.materials]:
         spec.delete(item)
     model = spec.compile()
     if [int(model.jnt_qposadr[j]) for j in joints] != list(range(len(joints))) or model.nq != len(
         joints
     ):
-        raise SystemExit(f"{xml}: the collision model's qpos is not the arm's q in order")
+        raise SystemExit("the collision model's qpos is not the arm's q in order")
     path = out / "collision.mjb"
     mujoco.mj_saveModel(model, str(path), None)
     return path

@@ -1,29 +1,92 @@
-// ssik's generated IK headers, exposed to JavaScript as a C ABI.
+// One arm's generated ssik solver, exposed to JavaScript as a C ABI.
+// scripts/build_web.py compiles this once per page arm, into
+// arms/<key>/ssik.{js,wasm}, choosing the arm with:
 //
-//   int ssik_dof(int arm)
-//   void ssik_limits(int arm, double* lo, double* hi)
-//   int ssik_solve(int arm, const double* T, int respect_limits, const double* seed,
+//   SSIK_ARM_HEADER  the generated header, e.g. "yam_ik.hpp"
+//   SSIK_ARM_NS      its namespace under ssik, e.g. yam_ik
+//   SSIK_ARM_DOF     its joint count
+//   SSIK_ARM_CHARTS  its self-motion charts (ssik_cpp/chart.hpp): 0 none,
+//                    1 SphericalShoulderCharts (Panda), 2 SrsCharts (iiwa)
+//
+//   int ssik_dof()
+//   void ssik_limits(double* lo, double* hi)
+//   int ssik_solve(const double* T, int respect_limits, const double* seed,
 //                  int max_solutions, double* out_q, int cap)
 //
-// arm: 0 = z1_ik, 1 = franka_panda_ik. T is the 4x4 target in the arm base
-// frame, row-major. seed may be null (no seed ranking). max_solutions < 0 means
-// no cap. Returns the number of solutions written to out_q (row-major, dof
-// each), at most cap. Windings are not enumerated: one coordinate per branch.
+// T is the 4x4 target in the arm base frame, row-major. seed may be null (no
+// seed ranking). max_solutions < 0 means no cap. Returns the number of
+// solutions written to out_q (row-major, dof each), at most cap. Windings are
+// not enumerated: one coordinate per branch.
+//
+//   int ssik_charts(const double* T)   -> how many charts, or -1 if the arm has none
+//   int ssik_charts_locate(const double* q, double* t)
+//   int ssik_charts_domain(int chart, double* out, int cap)
+//   int ssik_charts_in_limits(int chart, double* out, int cap)
+//   int ssik_charts_q(int chart, double t, double* out)
+//
+// One chart set at a time: ssik_charts(T) rebuilds it for a new pose, and the
+// other calls act on it.
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <memory>
 #include <optional>
+#include <vector>
 
-#include "franka_panda_ik.hpp"
+#include SSIK_ARM_HEADER
 #include "ssik_cpp/chart.hpp"
-#include "z1_ik.hpp"
 
 namespace {
 
-template <class Arm, int N>
-int solve_with(const double* T, int respect_limits, const double* seed, int max_solutions,
-               double* out_q, int cap) {
+namespace arm = ssik::SSIK_ARM_NS;
+constexpr int N = SSIK_ARM_DOF;
+
+ssik::Pose pose_of(const double* T) {
   ssik::Pose pose;
   for (int r = 0; r < 4; ++r)
     for (int c = 0; c < 4; ++c) pose(r, c) = T[4 * r + c];
+  return pose;
+}
+
+#if SSIK_ARM_CHARTS
+static_assert(N == 7, "self-motion charts are for 7R arms");
+#if SSIK_ARM_CHARTS == 1
+std::optional<ssik::chart::SphericalShoulderCharts> g_charts;
+#else
+std::unique_ptr<ssik::chart::SrsCharts> g_charts;  // pinned: its branches point into it
+#endif
+
+std::array<std::array<double, 2>, 7> limit_pairs() {
+  const auto l = arm::limits();
+  std::array<std::array<double, 2>, 7> lim;
+  for (int i = 0; i < 7; ++i) lim[i] = {l.lo[i], l.hi[i]};
+  return lim;
+}
+
+int write_intervals(const std::vector<ssik::chart::Interval>& v, double* out, int cap) {
+  const int n = std::min<int>(static_cast<int>(v.size()), cap);
+  for (int i = 0; i < n; ++i) {
+    out[2 * i] = v[i].lo;
+    out[2 * i + 1] = v[i].hi;
+  }
+  return n;
+}
+#endif
+
+}  // namespace
+
+extern "C" {
+
+int ssik_dof() { return N; }
+
+void ssik_limits(double* lo, double* hi) {
+  const auto l = arm::limits();
+  std::copy(l.lo.begin(), l.lo.end(), lo);
+  std::copy(l.hi.begin(), l.hi.end(), hi);
+}
+
+int ssik_solve(const double* T, int respect_limits, const double* seed, int max_solutions,
+               double* out_q, int cap) {
   ssik::ArtifactParams<N> p;
   p.respect_limits = respect_limits != 0;
   p.enumerate_windings = false;
@@ -32,66 +95,28 @@ int solve_with(const double* T, int respect_limits, const double* seed, int max_
     p.has_seed = true;
     std::copy(seed, seed + N, p.q_seed.begin());
   }
-  const auto sols = Arm::solve(pose, p);
+  const auto sols = arm::solve(pose_of(T), p);
   const int n = std::min<int>(static_cast<int>(sols.size()), cap);
   for (int i = 0; i < n; ++i) std::copy(sols[i].q.begin(), sols[i].q.end(), out_q + N * i);
   return n;
 }
 
-struct Z1 {
-  static auto solve(const ssik::Pose& T, const ssik::ArtifactParams<6>& p) {
-    return ssik::z1_ik::solve(T, p);
-  }
-  static auto limits() { return ssik::z1_ik::limits(); }
-};
-struct Panda {
-  static auto solve(const ssik::Pose& T, const ssik::ArtifactParams<7>& p) {
-    return ssik::franka_panda_ik::solve(T, p);
-  }
-  static auto limits() { return ssik::franka_panda_ik::limits(); }
-};
+#if SSIK_ARM_CHARTS
 
-template <class Arm>
-void copy_limits(double* lo, double* hi) {
-  const auto l = Arm::limits();
-  std::copy(l.lo.begin(), l.lo.end(), lo);
-  std::copy(l.hi.begin(), l.hi.end(), hi);
-}
-
-}  // namespace
-
-extern "C" {
-
-int ssik_dof(int arm) { return arm == 0 ? 6 : 7; }
-
-void ssik_limits(int arm, double* lo, double* hi) {
-  if (arm == 0)
-    copy_limits<Z1>(lo, hi);
-  else
-    copy_limits<Panda>(lo, hi);
-}
-
-int ssik_solve(int arm, const double* T, int respect_limits, const double* seed,
-               int max_solutions, double* out_q, int cap) {
-  if (arm == 0) return solve_with<Z1, 6>(T, respect_limits, seed, max_solutions, out_q, cap);
-  return solve_with<Panda, 7>(T, respect_limits, seed, max_solutions, out_q, cap);
-}
-
-// --- Panda self-motion charts (ssik_cpp/chart.hpp, t = joint 7's angle) ---
-// One chart set at a time: ssik_panda_charts(T) rebuilds it for a new pose.
-static std::optional<ssik::chart::SphericalShoulderCharts> g_charts;
-
-int ssik_panda_charts(const double* T) {
-  ssik::Pose pose;
-  for (int r = 0; r < 4; ++r)
-    for (int c = 0; c < 4; ++c) pose(r, c) = T[4 * r + c];
-  g_charts = ssik::chart::SphericalShoulderCharts::build(
-      ssik::franka_panda_ik::consts(), ssik::franka_panda_ik::sh_consts().coef, pose);
+int ssik_charts(const double* T) {
+#if SSIK_ARM_CHARTS == 1
+  g_charts = ssik::chart::SphericalShoulderCharts::build(arm::consts(), arm::sh_consts().coef,
+                                                         pose_of(T));
   return g_charts->n_charts();
+#else
+  g_charts = std::make_unique<ssik::chart::SrsCharts>();
+  g_charts->init(arm::consts(), arm::srs_consts(), pose_of(T));
+  return g_charts->size();
+#endif
 }
 
 // The chart q lies on (-1 if none within 1e-6), and its parameter in *t.
-int ssik_panda_locate(const double* q, double* t) {
+int ssik_charts_locate(const double* q, double* t) {
   std::array<double, 7> qv;
   std::copy(q, q + 7, qv.begin());
   double dist = 0.0;
@@ -99,37 +124,45 @@ int ssik_panda_locate(const double* q, double* t) {
 }
 
 // The chart's domain, where its branch exists, as (lo, hi) pairs in out;
-// returns how many. Its in-limit arcs (below) lie inside it.
-int ssik_panda_domain(int chart, double* out, int cap) {
-  const auto& d = g_charts->domain(chart);
-  const int n = std::min<int>(static_cast<int>(d.size()), cap);
-  for (int i = 0; i < n; ++i) {
-    out[2 * i] = d[i].lo;
-    out[2 * i + 1] = d[i].hi;
-  }
-  return n;
+// returns how many. Its in-limit arcs (below) lie inside it. An SRS branch
+// exists on the whole swivel circle.
+int ssik_charts_domain(int chart, double* out, int cap) {
+#if SSIK_ARM_CHARTS == 1
+  return write_intervals(g_charts->domain(chart), out, cap);
+#else
+  (void)chart;
+  return write_intervals({{-M_PI, M_PI}}, out, cap);
+#endif
 }
 
 // The chart's in-limit arcs as (lo, hi) pairs in out; returns how many.
-int ssik_panda_in_limits(int chart, double* out, int cap) {
-  const auto l = ssik::franka_panda_ik::limits();
-  std::array<std::array<double, 2>, 7> lim;
-  for (int i = 0; i < 7; ++i) lim[i] = {l.lo[i], l.hi[i]};
-  const auto arcs = g_charts->in_limits(chart, lim);
-  const int n = std::min<int>(static_cast<int>(arcs.size()), cap);
-  for (int i = 0; i < n; ++i) {
-    out[2 * i] = arcs[i].lo;
-    out[2 * i + 1] = arcs[i].hi;
-  }
-  return n;
+int ssik_charts_in_limits(int chart, double* out, int cap) {
+  return write_intervals(g_charts->in_limits(chart, limit_pairs()), out, cap);
 }
 
 // q(t) on a chart into out; 0 where the chart has no posture at t.
-int ssik_panda_q(int chart, double t, double* out) {
+int ssik_charts_q(int chart, double t, double* out) {
   std::array<double, 7> qv;
+#if SSIK_ARM_CHARTS == 1
   if (!g_charts->q(chart, t, qv)) return 0;
+#else
+  qv = g_charts->q(chart, t);
+  for (double v : qv)
+    if (!std::isfinite(v)) return 0;
+#endif
   std::copy(qv.begin(), qv.end(), out);
   return 1;
 }
+
+#else
+
+// No charts for this arm: ssik_charts says so, and the others are never called.
+int ssik_charts(const double*) { return -1; }
+int ssik_charts_locate(const double*, double*) { return -1; }
+int ssik_charts_domain(int, double*, int) { return 0; }
+int ssik_charts_in_limits(int, double*, int) { return 0; }
+int ssik_charts_q(int, double, double*) { return 0; }
+
+#endif
 
 }  // extern "C"
