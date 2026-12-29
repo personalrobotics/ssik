@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="412" viewBox="0 64 1200 412" role="img" aria-labelledby="title desc">
+  <title id="title">How ssik decides what a solve returns</title>
+  <desc id="desc">A robot model passes through structural classification, which uses a closed form where the geometry allows and general algebraic elimination otherwise, and through representation selection, which picks the best-conditioned of several equivalent formulations. The resulting candidate joint configurations are each checked by forward kinematics against the original model. A candidate that passes is returned as a certified solution; one that misses the tolerance is refined and checked again, or rejected.</desc>
+  <defs>
+    <marker id="arrow-ink" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-teal" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-slate" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#64748b"/>
+    </marker>
+    <style>
+      .eyebrow { font: 600 14px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; letter-spacing: 1.3px; fill: #64748b; }
+      .aside { font: italic 400 15px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #64748b; }
+      .label { font: 600 20px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #17212b; }
+      .body { font: 400 15px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #475569; }
+      .small { font: 500 14px Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; fill: #5c6773; }
+    </style>
+  </defs>
+
+  <rect y="64" width="1200" height="412" rx="24" fill="#fafaf7"/>
+
+  <!-- What each stage decides -->
+  <text x="306" y="96" text-anchor="middle" class="eyebrow">STRUCTURE</text>
+  <text x="306" y="118" text-anchor="middle" class="aside">how cheaply</text>
+  <text x="498" y="96" text-anchor="middle" class="eyebrow">REPRESENTATION</text>
+  <text x="498" y="118" text-anchor="middle" class="aside">how reliably</text>
+  <text x="882" y="96" text-anchor="middle" class="eyebrow">CERTIFICATION</text>
+  <text x="882" y="118" text-anchor="middle" class="aside">what is returned</text>
+
+  <!-- The robot -->
+  <rect x="30" y="140" width="168" height="130" rx="14" fill="#e8f0f6" stroke="#2f5d7e" stroke-width="2"/>
+  <text x="114" y="180" text-anchor="middle" class="label">Robot model</text>
+  <text x="114" y="208" text-anchor="middle" class="body">URDF, MJCF, or</text>
+  <text x="114" y="228" text-anchor="middle" class="body">a parameter table</text>
+  <path d="M198 205 L218 205" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow-ink)"/>
+
+  <!-- Solver construction -->
+  <rect x="222" y="140" width="168" height="130" rx="14" fill="#eeeaf8" stroke="#6d5aae" stroke-width="2"/>
+  <text x="306" y="180" text-anchor="middle" class="label">Classification</text>
+  <text x="306" y="208" text-anchor="middle" class="body">closed form where</text>
+  <text x="306" y="228" text-anchor="middle" class="body">the geometry allows,</text>
+  <text x="306" y="248" text-anchor="middle" class="body">else elimination</text>
+  <path d="M390 205 L410 205" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow-ink)"/>
+
+  <rect x="414" y="140" width="168" height="130" rx="14" fill="#eeeaf8" stroke="#6d5aae" stroke-width="2"/>
+  <text x="498" y="180" text-anchor="middle" class="label">Representation</text>
+  <text x="498" y="208" text-anchor="middle" class="body">best-conditioned</text>
+  <text x="498" y="228" text-anchor="middle" class="body">of the equivalent</text>
+  <text x="498" y="248" text-anchor="middle" class="body">formulations</text>
+  <path d="M582 205 L602 205" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow-ink)"/>
+
+  <text x="498" y="306" text-anchor="middle" class="small">JACO 2 condition number</text>
+  <text x="498" y="328" text-anchor="middle" class="small">3.75 × 10¹⁶ → 127</text>
+
+  <!-- Numerical work and its check -->
+  <rect x="606" y="140" width="168" height="130" rx="14" fill="#fef0dc" stroke="#b45309" stroke-width="2"/>
+  <text x="690" y="180" text-anchor="middle" class="label">Candidates</text>
+  <text x="690" y="208" text-anchor="middle" class="body">roots of the</text>
+  <text x="690" y="228" text-anchor="middle" class="body">chosen equations</text>
+  <path d="M774 205 L794 205" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow-ink)"/>
+
+  <rect x="798" y="140" width="168" height="130" rx="14" fill="#fef0dc" stroke="#b45309" stroke-width="3"/>
+  <text x="882" y="180" text-anchor="middle" class="label">FK check</text>
+  <text x="882" y="208" text-anchor="middle" class="body">‖FK(q) − T‖ on</text>
+  <text x="882" y="228" text-anchor="middle" class="body">the original model</text>
+  <path d="M966 205 L986 205" fill="none" stroke="#0f766e" stroke-width="2.5" marker-end="url(#arrow-teal)"/>
+
+  <rect x="990" y="140" width="168" height="130" rx="14" fill="#e3f3f0" stroke="#0f766e" stroke-width="3"/>
+  <text x="1074" y="180" text-anchor="middle" class="label">Solutions</text>
+  <text x="1074" y="208" text-anchor="middle" class="body">each one</text>
+  <text x="1074" y="228" text-anchor="middle" class="body">certified</text>
+
+  <!-- Candidates that miss the tolerance -->
+  <path d="M862 270 L862 366" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-slate)"/>
+  <text x="852" y="324" text-anchor="end" class="small">misses tolerance</text>
+  <path d="M902 368 L902 274" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-slate)"/>
+  <text x="912" y="324" class="small">refined</text>
+  <rect x="752" y="370" width="260" height="78" rx="14" fill="#edf1f5" stroke="#64748b" stroke-width="2"/>
+  <text x="882" y="402" text-anchor="middle" class="label">Refine or reject</text>
+  <text x="882" y="428" text-anchor="middle" class="body">never returned unchecked</text>
+</svg>

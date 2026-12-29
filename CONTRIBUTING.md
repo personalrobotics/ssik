@@ -148,7 +148,7 @@ uv run python scripts/bench_seven_r.py            # synthetic 7R
 - `tests/test_prebuilt_sanity.py`, `tests/test_prebuilt_uniform_fuzz.py`, `tests/test_artifact_snapshots.py` — per-arm parametrisation, FK ceilings, known-gap xfails, platform-drift markers
 - `scripts/regen_artifacts.py` — which arms to emit + their `--include-slow` gating
 - `scripts/regen_bench.py` — measures each prebuilt and writes the `[arms.*.bench]` blocks in place
-- `scripts/regen_docs.py` — the AUTOGEN doc tables (README prebuilt + EAIK comparison, docs/quickstart, src/ssik/prebuilt/README)
+- `scripts/regen_docs.py` — the AUTOGEN doc tables (README arms by class, docs/artifacts prebuilt table, docs/comparison EAIK table, docs/arm_coverage provenance, src/ssik/prebuilt/README)
 
 Doc tables wrapped in `<!-- AUTOGEN:name --> ... <!-- /AUTOGEN -->` are generated from the manifest. **Never edit inside those markers by hand** — CI's drift gate (`scripts/regen_docs.py --check`) will reject it. Edit `MANIFEST.toml`, then:
 

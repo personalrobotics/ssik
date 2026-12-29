@@ -125,7 +125,7 @@ For real-time control where you only need one IK per waypoint, `max_solutions=1`
 Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, for legacy DH arms, the published parameter set). The IK promise (that the q-vector lands a real arm at the target) only holds when ssik's chain matches the manufacturer's. We lock this in with [`tests/test_prebuilt_fixture_parity.py`](https://github.com/personalrobotics/ssik/blob/main/tests/test_prebuilt_fixture_parity.py): for every arm whose source is reachable via `robot_descriptions`, it asserts `module.fk(q) == upstream.fk(q)` to machine precision.
 
 <!-- AUTOGEN:fixture_source_table -->
-<details>
+<details markdown="1">
 <summary><b>Universal Robots</b>: <code>ssik.prebuilt.universal_robots</code> (11 arms)</summary>
 
 | Module | Fixture provenance |
@@ -144,7 +144,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Unimation</b>: <code>ssik.prebuilt.unimation</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -153,7 +153,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Kinova</b>: <code>ssik.prebuilt.kinova</code> (5 arms)</summary>
 
 | Module | Fixture provenance |
@@ -166,7 +166,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>KUKA</b>: <code>ssik.prebuilt.kuka</code> (4 arms)</summary>
 
 | Module | Fixture provenance |
@@ -178,7 +178,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Franka</b>: <code>ssik.prebuilt.franka</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -188,7 +188,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>UFactory</b>: <code>ssik.prebuilt.ufactory</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -198,7 +198,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Unitree</b>: <code>ssik.prebuilt.unitree</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -207,7 +207,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>AgileX</b>: <code>ssik.prebuilt.agilex</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -216,7 +216,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Flexiv</b>: <code>ssik.prebuilt.flexiv</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -226,7 +226,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Kassow</b>: <code>ssik.prebuilt.kassow</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -235,7 +235,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>FANUC</b>: <code>ssik.prebuilt.fanuc</code> (10 arms)</summary>
 
 | Module | Fixture provenance |
@@ -253,7 +253,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>I2RT</b>: <code>ssik.prebuilt.i2rt</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -263,7 +263,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Enactic OpenArm</b>: <code>ssik.prebuilt.openarm</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -273,7 +273,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Galaxea</b>: <code>ssik.prebuilt.galaxea</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -283,7 +283,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Standard Bots</b>: <code>ssik.prebuilt.standard_bots</code> (3 arms)</summary>
 
 | Module | Fixture provenance |
@@ -294,7 +294,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Abb</b>: <code>ssik.prebuilt.abb</code> (5 arms)</summary>
 
 | Module | Fixture provenance |
@@ -307,7 +307,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Yaskawa</b>: <code>ssik.prebuilt.yaskawa</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -317,7 +317,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Kawasaki</b>: <code>ssik.prebuilt.kawasaki</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -326,7 +326,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Staubli</b>: <code>ssik.prebuilt.staubli</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -335,7 +335,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Realman</b>: <code>ssik.prebuilt.realman</code> (13 arms)</summary>
 
 | Module | Fixture provenance |
@@ -356,7 +356,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Dobot</b>: <code>ssik.prebuilt.dobot</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -366,7 +366,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Mitsubishi</b>: <code>ssik.prebuilt.mitsubishi</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -375,7 +375,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Hyundai</b>: <code>ssik.prebuilt.hyundai</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -384,7 +384,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Denso</b>: <code>ssik.prebuilt.denso</code> (1 arm)</summary>
 
 | Module | Fixture provenance |
@@ -393,7 +393,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Doosan</b>: <code>ssik.prebuilt.doosan</code> (2 arms)</summary>
 
 | Module | Fixture provenance |
@@ -403,7 +403,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Rokae</b>: <code>ssik.prebuilt.rokae</code> (3 arms)</summary>
 
 | Module | Fixture provenance |
@@ -414,7 +414,7 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 
 </details>
 
-<details>
+<details markdown="1">
 <summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (2 arms)</summary>
 
 | Module | Fixture provenance |

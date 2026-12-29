@@ -3,8 +3,10 @@
 Reads ``src/ssik/prebuilt/MANIFEST.toml`` and rewrites the named-anchor
 regions in:
 
-  README.md                     prebuilt table + EAIK comparison table
-  docs/quickstart.md            prebuilt table
+  README.md                     arm count, solve-time ranges, arms by kinematic class
+  docs/quickstart.md            arm count (inline prose anchor)
+  docs/artifacts.md             prebuilt table
+  docs/comparison.md            EAIK comparison table
   docs/index.md                 arm count + roster (inline prose anchors)
   docs/setting_up_your_robot.md arm count (inline prose anchors)
   docs/arm_coverage.md          fixture-provenance table
@@ -93,7 +95,7 @@ def _fmt_sols(sols_min: int, sols_max: int) -> str:
 
 
 def _row_fixture_source(arm: Arm) -> str:
-    """One row of the README fixture-provenance table (#311).
+    """One row of the docs/arm_coverage.md fixture-provenance table (#311).
 
     Layout::
 
@@ -106,8 +108,8 @@ def _row_fixture_source(arm: Arm) -> str:
     return f"| `{arm.module_basename}` | {arm.fixture_source} |"
 
 
-def _row_readme_prebuilt(arm: Arm) -> str:
-    """One row of the README prebuilt table.
+def _row_prebuilt(arm: Arm) -> str:
+    """One row of the docs/artifacts.md prebuilt table.
 
     Format::
 
@@ -134,8 +136,8 @@ def _row_readme_prebuilt(arm: Arm) -> str:
     return f"| `{mod}` | {arm.table_name} | {cls} | `{arm.base_link}` | `{arm.ee_link}` |"
 
 
-def _row_readme_eaik(arm: Arm) -> str:
-    """One row of the README EAIK comparison table.
+def _row_eaik(arm: Arm) -> str:
+    """One row of the docs/comparison.md EAIK comparison table.
 
     Two cells per arm: the EAIK column (a refusal string when the arm
     is outside EAIK's coverage; the measured numbers otherwise), and
@@ -192,15 +194,31 @@ def _eaik_cell_for(arm: Arm) -> str:
     )
 
 
-def _row_quickstart_prebuilt(arm: Arm) -> str:
-    """One row of the docs/quickstart.md prebuilt table.
+def _solve_time_range(arms: dict[str, Arm], dof: int) -> str:
+    """The range of measured mean solve times over the prebuilt arms with ``dof``
+    joints, as ``10-240 µs`` or ``0.12-2.7 ms`` (with an en dash): the bench's native ``solve()``
+    over the geometric solution set, as in the EAIK comparison table."""
+    ms = [a.bench.ms_mean for a in arms.values() if a.dof == dof and a.bench is not None]
+    lo, hi = min(ms), max(ms)
+    if hi < 1.0:
+        return f"{round(lo * 1000)}\u2013{round(hi * 1000)} µs"
+    return f"{lo:.2g}\u2013{hi:.2g} ms"
 
-    Compact form -- no bold markup -- because quickstart's table is a
-    skim-reference, not the marketing comparison.
+
+def _class_table(arms: dict[str, Arm]) -> str:
+    """The README's compact table: one row per kinematic class, naming its arms.
+
+    Six-joint classes come first, each group in first-occurrence order, with its
+    arms in manifest order. The class is the part of ``kinematic_class`` before
+    any parenthesised detail.
     """
-    cls = arm.kinematic_class.replace("**", "")
-    mod = arm.module_basename
-    return f"| `{mod}` | {arm.table_name} | {cls} | `{arm.base_link}` | `{arm.ee_link}` |"
+    groups: dict[str, list[str]] = {}
+    for arm in sorted(arms.values(), key=lambda a: a.dof):  # stable: keeps manifest order
+        groups.setdefault(arm.kinematic_class.split(" (")[0], []).append(arm.short_name)
+    rows = "\n".join(
+        f"| {cls} | {len(names)} | {', '.join(names)} |" for cls, names in groups.items()
+    )
+    return f"| Kinematic class | Arms | Prebuilt |\n|---|:---:|---|\n{rows}"
 
 
 def _row_prebuilt_readme(arm: Arm) -> str:
@@ -294,7 +312,8 @@ def _grouped_by_vendor(arms: dict[str, Arm], header: str, row_fn: Callable[[Arm]
 
     Vendors appear in first-occurrence order; arms keep manifest order within
     a vendor. The blank lines around the table are required for GitHub /
-    PyPI to render markdown inside the HTML block.
+    PyPI to render markdown inside the HTML block, and ``markdown="1"`` makes
+    the docs site (Python-Markdown's md_in_html) do the same.
     """
     groups: dict[str, list[Arm]] = {}
     for arm in arms.values():
@@ -308,26 +327,28 @@ def _grouped_by_vendor(arms: dict[str, Arm], header: str, row_fn: Callable[[Arm]
             f"<code>ssik.prebuilt.{vendor}</code> "
             f"({n} arm{'s' if n != 1 else ''})</summary>"
         )
-        blocks.append(f"<details>\n{summary}\n\n{header}\n{rows}\n\n</details>")
+        blocks.append(f'<details markdown="1">\n{summary}\n\n{header}\n{rows}\n\n</details>')
     return "\n\n".join(blocks)
 
 
 def _render(arms: dict[str, Arm], anchor: str) -> str | None:
     """Return the body for one anchor, or ``None`` if unknown."""
     module_table_header = "| Module | Arm | Class | base_link | ee_link |\n|---|---|---|---|---|"
-    if anchor == "readme_prebuilt_table":
-        return _grouped_by_vendor(arms, module_table_header, _row_readme_prebuilt)
-    if anchor == "readme_eaik_table":
+    if anchor == "prebuilt_table":
+        return _grouped_by_vendor(arms, module_table_header, _row_prebuilt)
+    if anchor == "eaik_table":
         header = "| Arm (class) | EAIK | ssik |\n|---|---|---|"
-        return _grouped_by_vendor(arms, header, _row_readme_eaik)
-    if anchor == "quickstart_prebuilt_table":
-        return _grouped_by_vendor(arms, module_table_header, _row_quickstart_prebuilt)
+        return _grouped_by_vendor(arms, header, _row_eaik)
+    if anchor == "class_table":
+        return _class_table(arms)
     if anchor == "prebuilt_readme_table":
         header = "| Arm | Solver | Build time | Artifact size |\n|---|---|:---:|:---:|"
         return _grouped_by_vendor(arms, header, _row_prebuilt_readme)
     if anchor == "fixture_source_table":
         header = "| Module | Fixture provenance |\n|---|---|"
         return _grouped_by_vendor(arms, header, _row_fixture_source)
+    if anchor in ("solve_time_6r", "solve_time_7r"):
+        return _solve_time_range(arms, 6 if anchor.endswith("6r") else 7)
     if anchor == "arm_count":
         return str(len(arms))
     if anchor == "arm_roster":
@@ -338,11 +359,24 @@ def _render(arms: dict[str, Arm], anchor: str) -> str | None:
 _FILES: list[Path] = [
     REPO_ROOT / "README.md",
     REPO_ROOT / "docs" / "quickstart.md",
+    REPO_ROOT / "docs" / "artifacts.md",
+    REPO_ROOT / "docs" / "comparison.md",
     REPO_ROOT / "docs" / "index.md",
     REPO_ROOT / "docs" / "setting_up_your_robot.md",
     REPO_ROOT / "docs" / "arm_coverage.md",
     REPO_ROOT / "src" / "ssik" / "prebuilt" / "README.md",
 ]
+
+# Where each block table lives. The check fails if one is missing from its
+# file (a moved table would otherwise silently stop being checked), and any
+# anchor the renderer does not know is an error rather than left alone.
+_BLOCKS: dict[str, Path] = {
+    "class_table": REPO_ROOT / "README.md",
+    "prebuilt_table": REPO_ROOT / "docs" / "artifacts.md",
+    "eaik_table": REPO_ROOT / "docs" / "comparison.md",
+    "fixture_source_table": REPO_ROOT / "docs" / "arm_coverage.md",
+    "prebuilt_readme_table": REPO_ROOT / "src" / "ssik" / "prebuilt" / "README.md",
+}
 
 # CITATION.cff is YAML (no HTML-comment anchors -- they'd render in the citation
 # abstract), so its arm count + roster are regenerated by targeted regex on the
@@ -371,6 +405,24 @@ def regenerate(*, check: bool) -> int:
     Transform = Callable[[str, Callable[[str], str | None]], str]
     targets: list[tuple[Path, Transform]] = [(path, _rewrite_anchors) for path in _FILES]
     targets.append((_CITATION, lambda text, _r: _regen_citation(text, manifest)))
+    misplaced = []
+    for path in _FILES:
+        found = {m.group("name") for m in _ANCHOR_RE.finditer(path.read_text())}
+        found |= {m.group("name") for m in _INLINE_ANCHOR_RE.finditer(path.read_text())}
+        misplaced += [
+            f"{path.relative_to(REPO_ROOT)}: unknown anchor {n}"
+            for n in found
+            if renderer(n) is None
+        ]
+        misplaced += [
+            f"{path.relative_to(REPO_ROOT)}: missing {n}"
+            for n, p in _BLOCKS.items()
+            if p == path and n not in found
+        ]
+    if misplaced:
+        print("\n".join(misplaced), file=sys.stderr)
+        return 1
+
     for path, transform in targets:
         original = path.read_text()
         rewritten = transform(original, renderer)

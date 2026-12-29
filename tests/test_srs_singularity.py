@@ -64,7 +64,7 @@ def _singular_q(kb, rng: np.random.Generator, eps: float) -> np.ndarray:
     return q
 
 
-# FK closure: the default acceptance gate (README "How to read fk_residual").
+# FK closure: the default acceptance gate (docs/tuning.md "How to read fk_residual").
 # At an exact singularity a rescued configuration can lie up to its error band
 # (at most 1e-6 rad) past a limit; it is clamped onto the limit, which moves the
 # tool by up to 1e-6 x reach (docs/api.md "Error band", #651).

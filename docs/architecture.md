@@ -25,6 +25,61 @@ ssik dispatches to one of 14 analytical solvers based on the arm's kinematic top
 
 4. **(Optional) Refine**: with `allow_refinement=True`, candidates whose algebraic FK closure misses the policy threshold are run through one Levenberg-Marquardt iteration on the spatial Jacobian. Off by default — the analytical path is exact for well-conditioned poses.
 
+## How a solver is picked
+
+`dispatch()` searches from specialized to general representations: a solver is eligible only when its structural assumptions hold, and among eligible solvers ssik prefers the one that avoids unnecessary algebraic complexity. When no convenient Pieper-style geometry exists, dispatch falls through to general algebraic machinery rather than interpreting the geometry as analytically unsolvable. The same classifier runs whether you load a URDF with `Manipulator.from_urdf` or bake an artifact with `ssik build`.
+
+```mermaid
+flowchart TD
+    START(["T_target<br/>POE-normalized chain"]) --> DOF{"6R or 7R?"}
+
+    %% 7R: concurrent-shoulder closed-form by family, else jointlock
+    DOF -->|7R| SH{"shoulder axes<br/>concurrent?<br/>within drift"}
+    SH -->|yes| WR{"wrist axes<br/>concurrent?"}
+    WR -->|"yes · SRS"| A0["seven_r.srs<br/>+ srs_polished for drift<br/>KUKA iiwa · Kinova Gen3"]:::cf
+    WR -->|"no · offset wrist"| A1["seven_r.spherical_shoulder<br/>+ polished for drift<br/>Franka / FR3 · xArm7"]:::cf
+    SH -->|no| JL["jointlock.seven_r<br/>lock 1 joint · sweep 16 · inner 6R"]:::fb
+    JL --> BUILT{"artifact built?"}
+    BUILT -->|"yes · ssik build"| CRR["UFCA per lock sample<br/>cached RR / HP fallback<br/>~0.4–0.9 ms native · Rizon · Kassow"]:::rr
+    BUILT -->|"no · from_urdf"| HP["Husty–Pfurner backstop<br/>symmetric-DH safe · slower"]:::fb
+
+    %% 6R: Pieper-class closed-form, else Raghavan–Roth
+    DOF -->|6R| P3{"3 parallel axes<br/>at joints 1·2·3?"}
+    P3 -->|yes| B0["ikgeo.three_parallel<br/>UR3 / UR5 / UR10"]:::cf
+    P3 -->|no| WM{"spherical wrist?<br/>axes 3·4·5 meet"}
+    WM -->|yes| B1["ikgeo.spherical_*<br/>shoulder specialisation picks the variant<br/>Puma · Fanuc · IRB120 · xArm6"]:::cf
+    WM -->|no| NW{"within 1e-4 m?<br/>e.g. π/2 written 1.5708"}
+    NW -->|yes| B5["ikgeo.spherical_two_parallel_polished<br/>closed form on the idealized wrist + polish<br/>RM65 · M1013 · PiPER"]:::cf
+    NW -->|no| B4["ikgeo.general_6r<br/>UFCA · Raghavan–Roth + AE-3 near singular<br/>JACO 2 · FANUC CRX"]:::rr
+
+    classDef cf fill:#e8f0f6,stroke:#2f5d7e,color:#17212b;
+    classDef rr fill:#fef0dc,stroke:#b45309,color:#17212b;
+    classDef fb fill:#edf1f5,stroke:#64748b,color:#17212b;
+```
+
+Every solver returns algebraic candidates that pass through one shared tail: an optional Levenberg–Marquardt polish, an empty-result rescue, then limit / seed / truncate finalisation.
+
+```mermaid
+flowchart LR
+    C["algebraic IK<br/>candidates"] --> R{"allow_refinement<br/>or *_polished solver?"}
+    R -->|yes| LM["lm_refine<br/>LM on spatial Jacobian<br/>to FK tolerance"]:::post
+    R -->|no| E{"empty<br/>result?"}
+    LM --> E
+    E -->|"yes · allow_rescue"| RS["T-perturbation<br/>rescue + LM polish"]:::post
+    E -->|no| F["finalize_solutions<br/>limits → seed-sort → truncate"]:::post
+    RS --> F
+    F --> OUT(["list of Solution"])
+
+    classDef post fill:#e3f3f0,stroke:#0f766e,color:#17212b;
+```
+
+In the first chart, blue marks closed-form solvers, amber the general algebraic ones, and grey the fallbacks; in the second, teal marks the shared certification tail. The tree folds a few details for readability:
+
+- **Exact vs `_polished`.** The `_polished` 7R solvers cover arms whose shoulder or wrist axes only *nearly* meet (Kinova Gen3's 12 mm / 0.4 mm drift, xArm7's near-concurrent wrist): the exact recipe seeds candidates, then LM polish recovers machine precision against the true FK. Exact solvers require true concurrence; the split is a drift threshold (≤ 40 mm for the SRS family).
+- **The three 6R spherical-wrist variants.** `ikgeo.spherical_*` is one of `spherical_two_parallel` (axes 1 ∥ 2: Puma / Fanuc / KUKA KR), `spherical_two_intersecting` (‖p₁‖ ≈ 0, shared shoulder origin: ABB IRB120 / xArm6), or plain `spherical` (generic). All are closed-form; the shoulder geometry picks the tightest-conditioned one.
+- **Tier-1 search solvers.** `two_parallel` / `two_intersecting` are importable but never auto-dispatched: Raghavan–Roth handles the same chains 50–200× faster.
+- **When `lm_refine` runs.** `_polished` solvers (and the T-perturbation rescue) run it unconditionally as part of their algorithm; every other solver runs it only under `allow_refinement=True`, and only on candidates that miss the FK tolerance.
+
 ## Per-arm artifact pipeline (`ssik build`)
 
 For production deployment, `ssik build` emits a self-contained `.py` file per arm:

@@ -158,7 +158,7 @@ include = [
     "LICENSE",
     "third_party/ufca_ik/LICENSE",
     "third_party/eigen_real_qz/COPYING.MPL2",
-    "README.md",
+    "/README.md",
     "pyproject.toml",
 ]
 
