@@ -11,7 +11,7 @@ import { createSolver } from './solver.js';
 
 // The page's arms, in picker order. ghosts: how many ghost copies to draw (a
 // 6R arm's every IK branch, or samples of a 7R arm's elbow swing; see
-// ghostPostures; the Rizon 4's samples are dense, so it shows fewer). swing: ssik has self-motion charts for the arm (its
+// ghostPostures). swing: ssik has self-motion charts for the arm (its
 // solver's charts), so the elbow swing is sampled from them and the slider
 // follows it; the Rizon 4's postures are ssik's joint-lock samples instead.
 // note: the caption, given the posture counts (7R) or nothing (6R).
@@ -25,7 +25,7 @@ const ARMS = {
     note: (n, nIn, free) => `The iiwa’s shoulder and wrist each turn about one point, so its elbow swings on a circle around the line between them. ssik samples that circle: ${n} postures here, ${nIn} within the joint limits${free}.`,
   },
   rizon4: {
-    label: 'Rizon 4', tag: '7R', ghosts: 8, swing: false,
+    label: 'Rizon 4', tag: '7R', ghosts: 25, swing: false, // lockSamples: at most MAX_FAN and one
     note: (n, nIn, free) => `The Rizon 4 can swing its elbow too, but not on a closed-form curve. ssik locks one joint at 16 angles and solves for the other six: ${n} postures here, ${nIn} within the joint limits${free}.`,
   },
   ur5e: {
@@ -215,10 +215,25 @@ function swingSamples() {
   return [...picked].filter((p) => shown(p.q, p.ok)).map((p) => p.q);
 }
 
+// The Rizon 4's ghosts: ssik's joint-lock samples, picked the same way as the
+// swing's, so each view is again the one before it filtered: every m-th
+// sample, with m giving about FAN within limits and at most MAX_FAN in all,
+// and one sample within limits if none of those is. (The samples come in
+// solver order, not along a curve, so there are no stretches to fill.)
+function lockSamples() {
+  const points = cur.all.map((q, k) => ({ k, q, ok: inLimits(q) }));
+  const inside = points.filter((p) => p.ok);
+  const m = Math.max(1, Math.ceil(inside.length / FAN), Math.ceil(points.length / MAX_FAN));
+  const picked = points.filter((p) => p.k % m === 0);
+  if (inside.length && !picked.some((p) => p.ok)) picked.push(inside[Math.floor(inside.length / 2)]);
+  return picked.filter((p) => shown(p.q, p.ok)).map((p) => p.q);
+}
+
 function ghostPostures() {
   const k = cur.ghosts.length;
   const spread = (list) => (list.length <= k ? list : Array.from({ length: k }, (_, i) => list[Math.floor((i * list.length) / k)]));
   if (cur.cfg.swing) return spread(swingSamples());
+  if (cur.cfg.tag === '7R') return lockSamples();
   return spread(cur.all.filter((q) => shown(q)));
 }
 
@@ -255,7 +270,7 @@ function showTally(reachable) {
     const deg = chart?.arc ? Math.round(((chart.arc[1] - chart.arc[0]) * 180) / Math.PI) : null;
     cap.innerHTML = deg !== null ? `postures hold this pose · <b>${deg}°</b> elbow swing within limits`
       : cur.cfg.swing || !all.length ? 'postures hold this pose'
-      : `postures hold this pose · <b>${nIn}</b> sampled within limits${free}`;
+      : `postures hold this pose · <b>${nIn}</b> sampled within limits`;
     const freeNote = nFree === null ? '' : `, ${nFree} of them free of self-collision`;
     note.textContent = cur.cfg.note(all.length, nIn, freeNote);
   } else {
