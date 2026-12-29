@@ -65,8 +65,7 @@ node web/shot.mjs http://127.0.0.1:8801/ docs/figures/page.png
 
 The script waits for the first frame and the fonts, hides the solve time (which differs
 between runs), and prints the page's caption; it fails on any page error. The committed
-image came from ssik `2c26161`, rendered by headless Chrome 159 on macOS 26.6 (Apple
+image came from ssik `91e30a5`, rendered by headless Chrome 159 on macOS 26.6 (Apple
 silicon), and its caption read "52 postures here, 8 within the joint limits". Three
-captures on that host gave two identical files and a third that differed in one pixel by
-one intensity level; another browser or GPU may differ more. The caption's counts must
-match.
+captures on that host gave identical files; another browser or GPU may differ. The
+caption's counts must match.
