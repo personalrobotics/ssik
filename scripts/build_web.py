@@ -18,8 +18,9 @@ The page is two layers, so the viewer can be reused without ssik:
   when that view is first picked.
 - web/app.js, web/solver.js and web/ssik_web.cc: the ssik page. ssik_web.cc
   and the generated headers in cpp/gen are compiled with em++ (Emscripten)
-  against the pinned Eigen into ``ssik.js`` / ``ssik.wasm``; solver.js wraps
-  them; app.js is the page, bundled with three.js and the viewer into
+  against the pinned Eigen once per arm, into ``arms/<key>/ssik.js`` /
+  ``ssik.wasm``, so the page loads only the solver of the arm on show;
+  solver.js wraps them; app.js is the page, bundled with three.js and the viewer into
   ``app.js`` by esbuild.
 
 Each arm comes from Menagerie at the pinned commit, and its kinematics must
@@ -32,13 +33,17 @@ The build then checks, under Node:
 
 - ssik in WebAssembly against the Python prebuilts on seeded random targets:
   the same number of solutions per target, every solution on the target to
-  1e-9, and (Panda) the same self-motion charts (each one's domain and
+  1e-9, and (Panda, iiwa14) the same self-motion charts (each one's domain and
   in-limit arcs) to 1e-6;
 - web/viewer/kinematics.js against MuJoCo: every drawn geom's world pose to
   1e-9 on seeded random configurations;
-- collide.wasm against Python MuJoCo on the full Menagerie model: the same
+- collide.wasm against Python MuJoCo on the arm's collision.mjb: the same
   number of penetrating contacts at every one of N_COLLIDE random in-limit
-  postures per arm, of which at least MIN_COLLIDING must collide;
+  postures per arm, of which at least MIN_COLLIDING must collide; and
+  collision.mjb (collision geoms only, meshes cut to their convex hulls)
+  against the full Menagerie model: the same verdict, colliding or free, at
+  every one (the contact count can differ where the hull's faces merge
+  differently);
 - the first-view download (page, bundle, ssik, one arm, fonts) against a gzip
   budget.
 
@@ -75,7 +80,9 @@ import web_arm
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 MENAGERIE_COMMIT = "feadf76d42f8a2162426f7d226a3b539556b3bf5"
-# key: (wasm arm id, prebuilt, Menagerie model, home q in ssik's joint order)
+# key: (self-motion charts, prebuilt, Menagerie model, home q in ssik's joint order).
+# The charts are the ssik_cpp/chart.hpp family ssik_web.cc builds for the arm
+# (SSIK_ARM_CHARTS): 0 none, 1 spherical shoulder, 2 SRS.
 ARMS = {
     "z1": (0, "z1_ik", "unitree_z1/z1.xml", [0.0, 1.2, -1.3, 0.1, 0.0, 0.0]),
     "panda": (
@@ -84,26 +91,47 @@ ARMS = {
         "franka_emika_panda/panda_nohand.xml",
         [0.0, -0.3, 0.0, -2.2, 0.0, 2.0, 0.8],
     ),
+    "iiwa14": (2, "iiwa14_ik", "kuka_iiwa_14/iiwa14.xml", [0.0, 0.6, 0.0, -1.4, 0.0, 1.0, 0.0]),
+    "yam": (0, "yam_ik", "i2rt_yam/yam.xml", [0.0, 1.0, 1.0, 0.0, 0.0, 0.0]),
+    "rizon4": (
+        0,
+        "rizon4_ik",
+        "flexiv_rizon4/flexiv_rizon4.xml",
+        [0.0, -0.7, 0.0, 1.6, 0.0, 0.8, 0.0],
+    ),
+    "ur5e": (
+        0,
+        "ur5e_ik",
+        "universal_robots_ur5e/ur5e.xml",
+        [0.0, -1.57, 1.57, -1.57, -1.57, 0.0],
+    ),
 }
 EXPORTS = [
     "ssik_solve",
     "ssik_dof",
     "ssik_limits",
-    "ssik_panda_charts",
-    "ssik_panda_locate",
-    "ssik_panda_domain",
-    "ssik_panda_in_limits",
-    "ssik_panda_q",
+    "ssik_charts",
+    "ssik_charts_locate",
+    "ssik_charts_domain",
+    "ssik_charts_in_limits",
+    "ssik_charts_q",
     "malloc",
     "free",
 ]
 FK_TOL = 1e-9
+# How far web_arm.snap_joints may move a Menagerie joint onto the prebuilt's axis.
+# The UR5e needs 0.7 mm (Menagerie rounds it to the millimetre); a larger move
+# means the model is not the prebuilt's arm.
+SNAP_SHIFT = 2e-3
+SNAP_TILT = np.radians(0.1)
 ARC_TOL = 1e-6
 N_CHECK = 20
-# Random in-limit postures per arm for the collision check, and the share of
-# them that must collide for the check to mean anything.
-N_COLLIDE = 2000
-MIN_COLLIDING = 0.01
+# Random in-limit postures per arm for the collision check, and how many of
+# them must collide for the check to mean anything. The iiwa14 rarely collides
+# with itself (Menagerie models it with spheres; about 0.3% of postures).
+N_COLLIDE = {"iiwa14": 12_000}
+N_COLLIDE_DEFAULT = 2000
+MIN_COLLIDING = 20
 # Gzipped bytes the page needs before its first interactive frame.
 FIRST_VIEW_BUDGET = 600_000
 # The page's fonts, self-hosted from the pinned Fontsource packages (latin
@@ -115,36 +143,93 @@ FONTS = {
 }
 
 
-def export_arm(key: str, menagerie: Path, out: Path) -> tuple[mujoco.MjModel, list[int], list[int]]:
-    """Write arms/<key>/ for the viewer; return the model, its joints and its drawn geoms.
+def prebuilt_key(module: str) -> str:
+    """The ssik.Manipulator.from_prebuilt key of a prebuilt module."""
+    return module.removesuffix("_ik").removeprefix("franka_")
 
-    Refuses an arm whose Menagerie kinematics differ from the ssik prebuilt's
-    (beyond a constant tool offset), or whose base body is not at the world
+
+def joint_lines(key: str) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Each joint's axis at q = 0 as (point, unit direction) in the arm's base frame,
+    from the ssik prebuilt's own chain (the same chain its fk() multiplies)."""
+    kb = ssik.Manipulator.from_prebuilt(key).kinbody
+    t, lines = np.eye(4), []
+    for joint in sorted(kb.joints, key=lambda j: j.dof_index):
+        frame = t @ np.asarray(joint.T_left)
+        axis = frame[:3, :3] @ np.asarray(joint.axis, float)
+        lines.append((frame[:3, 3].copy(), axis / np.linalg.norm(axis)))
+        t = frame @ np.asarray(joint.T_right)
+    return lines
+
+
+def freeze_other_joints(spec: mujoco.MjSpec, keep: list[str]) -> None:
+    """Delete every joint not in keep (the YAM's gripper fingers), with the actuators
+    and equalities that use it, so its body stays fixed at its default pose. The
+    model's keyframes, sized for the old joints, go too."""
+    gone = {j.name for j in spec.joints if j.name not in keep}
+    if not gone:
+        return
+    for eq in list(spec.equalities):
+        if {eq.name1, eq.name2} & gone:
+            spec.delete(eq)
+    for act in list(spec.actuators):
+        if act.target in gone:
+            spec.delete(act)
+    for j in list(spec.joints):
+        if j.name in gone:
+            spec.delete(j)
+    for key in list(spec.keys):
+        spec.delete(key)
+
+
+def export_arm(
+    key: str, menagerie: Path, out: Path
+) -> tuple[mujoco.MjModel, list[int], list[int], list[dict]]:
+    """Write arms/<key>/ for the viewer; return the model, its joints, its drawn geoms and
+    the snap's moves.
+
+    The Menagerie model is first snapped to the ssik prebuilt (web_arm.snap_joints):
+    each joint axis is moved onto the prebuilt's, by at most SNAP_SHIFT and
+    SNAP_TILT, so the drawn arm is the solved arm. Menagerie rounds some arms'
+    dimensions (the UR5e's to the millimetre); the move is recorded in check.json.
+    The arm's base body, which must hang from the world, is put at the world
     origin (ssik targets are in the base frame; the page puts them in the world).
+    Then the kinematics must match the prebuilt's to 1e-9, beyond a constant tool
+    offset, or the arm is refused.
     """
     _, prebuilt, rel, home = ARMS[key]
     m = importlib.import_module(f"ssik.prebuilt.{prebuilt}")
-    mfk = scenes.MenagerieFk(menagerie / rel, m.DOF)
+    spec = mujoco.MjSpec.from_file(str(menagerie / rel))
+    joints = scenes.MenagerieFk(spec.compile(), m.DOF).joints
+    model = spec.compile()
+    names = [mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j) for j in joints]
+    freeze_other_joints(spec, names)
+    base_id = int(model.body_parentid[model.jnt_bodyid[joints[0]]])
+    if base_id == 0 or model.body_parentid[base_id] != 0:
+        raise SystemExit(f"{key}: the arm's base body does not hang from the world")
+    base = spec.body(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, base_id))
+    base.pos = [0.0, 0.0, 0.0]
+    base.alt.type = mujoco.mjtOrientation.mjORIENTATION_QUAT
+    base.quat = [1.0, 0.0, 0.0, 0.0]
+    lines = joint_lines(prebuilt_key(prebuilt))
+    moves = web_arm.snap_joints(spec, names, lines, SNAP_SHIFT, SNAP_TILT)
+    model = spec.compile()
+    mfk = scenes.MenagerieFk(model, m.DOF)
     tool = scenes.check_kinematics(m, mfk)
     q = np.array(home)
     if not scenes._in_limits(m, q):
         raise SystemExit(f"{key}: home q is outside the joint limits")
-    model = mfk.model
-    data = mujoco.MjData(model)
-    mujoco.mj_kinematics(model, data)
-    base = (data.xpos[mfk.base], data.xmat[mfk.base].reshape(3, 3))
-    if np.abs(base[0]).max() > 1e-12 or np.abs(base[1] - np.eye(3)).max() > 1e-12:
-        raise SystemExit(f"{key}: the arm's base body is not at the world origin")
     extra = {
-        "source": f"MuJoCo Menagerie {rel} @ {MENAGERIE_COMMIT[:7]}",
+        "source": (
+            f"MuJoCo Menagerie {rel} @ {MENAGERIE_COMMIT[:7]}, joints snapped to ssik's {prebuilt}"
+        ),
         "tool": tool.ravel().tolist(),
         "home_q": q.tolist(),
         "home_T": np.asarray(m.fk(q)).ravel().tolist(),
     }
     gltfpack = WEB / "node_modules/.bin/gltfpack"
     drawn = web_arm.export_arm(model, mfk.joints, out / "arms" / key, gltfpack, extra)
-    web_arm.export_collision(menagerie / rel, mfk.joints, out / "arms" / key)
-    return model, mfk.joints, drawn
+    web_arm.export_collision(spec, mfk.joints, out / "arms" / key)
+    return model, mfk.joints, drawn, moves
 
 
 def copy_fonts(out: Path) -> None:
@@ -161,23 +246,37 @@ def copy_fonts(out: Path) -> None:
 def bundle(out: Path) -> None:
     esbuild = WEB / "node_modules/.bin/esbuild"
     cmd = [str(esbuild), str(WEB / "app.js"), "--bundle", "--format=esm", "--minify"]
-    cmd += ["--target=es2022", "--external:./ssik.js", f"--outfile={out / 'app.js'}"]
+    cmd += ["--target=es2022", f"--outfile={out / 'app.js'}"]
     subprocess.run(cmd, check=True)
 
 
 def compile_wasm(out: Path) -> None:
+    """Compile ssik_web.cc once per arm, into arms/<key>/ssik.{js,wasm}, in parallel."""
     eigen = fetch_eigen.ensure_eigen()
-    cmd = [
-        "em++", "-std=c++17", "-O2", "-DNDEBUG",
-        "-I", str(ROOT / "cpp/include"), "-I", str(ROOT / "cpp/gen"), "-I", str(eigen),
-        str(WEB / "ssik_web.cc"), "-o", str(out / "ssik.js"),
-        "-sMODULARIZE", "-sEXPORT_ES6", "-sEXPORT_NAME=loadSsik", "-sALLOW_MEMORY_GROWTH",
-        "-sENVIRONMENT=web,node",
-        "-sEXPORTED_FUNCTIONS=" + ",".join("_" + f for f in EXPORTS),
-        "-sEXPORTED_RUNTIME_METHODS=HEAPF64",
-    ]  # fmt: skip
-    subprocess.run(cmd, check=True)
-    print(f"ssik.wasm: {(out / 'ssik.wasm').stat().st_size / 1e3:.0f} KB")
+    jobs = {}
+    for key, (charts, prebuilt, _, _) in ARMS.items():
+        m = importlib.import_module(f"ssik.prebuilt.{prebuilt}")
+        cmd = [
+            "em++", "-std=c++17", "-O2", "-DNDEBUG",
+            f'-DSSIK_ARM_HEADER="{prebuilt}.hpp"', f"-DSSIK_ARM_NS={prebuilt}",
+            f"-DSSIK_ARM_DOF={m.DOF}", f"-DSSIK_ARM_CHARTS={charts}",
+            "-I", str(ROOT / "cpp/include"), "-I", str(ROOT / "cpp/gen"), "-I", str(eigen),
+            str(WEB / "ssik_web.cc"), "-o", str(out / "arms" / key / "ssik.js"),
+            "-sMODULARIZE", "-sEXPORT_ES6", "-sEXPORT_NAME=loadSsik", "-sALLOW_MEMORY_GROWTH",
+            "-sENVIRONMENT=web,node",
+            "-sEXPORTED_FUNCTIONS=" + ",".join("_" + f for f in EXPORTS),
+            "-sEXPORTED_RUNTIME_METHODS=HEAPF64",
+            # The polished solvers (YAM, Rizon 4) need 80-96 KB of stack on random
+            # targets, past Emscripten's 64 KB default, which faults out of bounds.
+            "-sSTACK_SIZE=512KB",
+        ]  # fmt: skip
+        jobs[key] = subprocess.Popen(cmd)
+    failed = [key for key, job in jobs.items() if job.wait() != 0]
+    if failed:
+        raise SystemExit(f"em++ failed for {', '.join(failed)}")
+    for key in ARMS:
+        size = (out / "arms" / key / "ssik.wasm").stat().st_size
+        print(f"{key}: ssik.wasm {size / 1e3:.0f} KB")
 
 
 # MuJoCo for the collision check, built with Emscripten from the release that
@@ -263,32 +362,37 @@ def same_branches(py: list, wasm: list[dict]) -> bool:
     return True
 
 
-def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[int]]]) -> dict:
+def check_site(
+    out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[int], list[dict]]]
+) -> dict:
     rng = np.random.default_rng(20261225)
     cases: dict = {"solve": [], "charts": []}
     expect = []
-    for wasm_id, prebuilt, _, _ in ARMS.values():
+    for key, (_, prebuilt, _, _) in ARMS.items():
         m = importlib.import_module(f"ssik.prebuilt.{prebuilt}")
         lo, hi = np.array(m._JOINT_LIMITS).T
         for _ in range(N_CHECK):
             T = np.asarray(m.fk(rng.uniform(lo, hi)))
-            cases["solve"].append({"arm": wasm_id, "T": T.ravel().tolist()})
+            cases["solve"].append({"arm": key, "T": T.ravel().tolist()})
             n = len(m.solve(T, respect_limits=False, enumerate_windings=False))
             expect.append((m, T, n))
-    panda = importlib.import_module("ssik.prebuilt.franka_panda_ik")
-    arm = ssik.Manipulator.from_prebuilt("panda")
-    lo, hi = np.array(panda._JOINT_LIMITS).T
     chart_expect = []
-    for _ in range(N_CHECK):
-        q = rng.uniform(0.8 * lo, 0.8 * hi)
-        T = np.asarray(panda.fk(q))
-        cases["charts"].append({"T": T.ravel().tolist(), "q": q.tolist()})
-        cs = arm.self_motion(T).charts
-        arcs = [c.in_limits() for c in cs]
-        chart_expect.append((T, arcs, [(c.domain, a) for c, a in zip(cs, arcs, strict=True)]))
+    for key in [k for k, (charts, *_) in ARMS.items() if charts]:
+        _, prebuilt, _, _ = ARMS[key]
+        m = importlib.import_module(f"ssik.prebuilt.{prebuilt}")
+        arm = ssik.Manipulator.from_prebuilt(prebuilt_key(prebuilt))
+        lo, hi = np.array(m._JOINT_LIMITS).T
+        for _ in range(N_CHECK):
+            q = rng.uniform(0.8 * lo, 0.8 * hi)
+            T = np.asarray(m.fk(q))
+            cases["charts"].append({"arm": key, "T": T.ravel().tolist(), "q": q.tolist()})
+            cs = arm.self_motion(T).charts
+            arcs = [c.in_limits() for c in cs]
+            all_ = [(c.domain, a) for c, a in zip(cs, arcs, strict=True)]
+            chart_expect.append((m, T, arcs, all_))
     cases["kinematics"] = []
     kin_expect = []
-    for key, (model, joints, drawn) in kin.items():
+    for key, (model, joints, drawn, _) in kin.items():
         for _ in range(N_CHECK):
             q = rng.uniform(-np.pi, np.pi, len(joints))
             cases["kinematics"].append({"arm": key, "q": q.tolist()})
@@ -296,21 +400,25 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
 
     cases["collision"] = []
     collide_expect = []
-    for key, (model, joints, _) in kin.items():
+    for key, (model, joints, _, _) in kin.items():
+        reduced = mujoco.MjModel.from_binary_path(str(out / "arms" / key / "collision.mjb"))
         limited = model.jnt_limited[joints].astype(bool)
         lo = np.where(limited, model.jnt_range[joints, 0], -np.pi)
         hi = np.where(limited, model.jnt_range[joints, 1], np.pi)
-        for q in rng.uniform(lo, hi, (N_COLLIDE, len(joints))):
+        for q in rng.uniform(lo, hi, (N_COLLIDE.get(key, N_COLLIDE_DEFAULT), len(joints))):
             cases["collision"].append({"arm": key, "q": q.tolist()})
-            collide_expect.append((key, web_arm.penetrations(model, joints, q)))
+            full = web_arm.penetrations(model, joints, q)
+            collide_expect.append((key, full, web_arm.penetrations(reduced, joints, q)))
 
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "cases.json"
         path.write_text(json.dumps(cases))
         run = subprocess.run(
             ["node", str(WEB / "check.mjs"), str(out), str(path)],
-            check=True, capture_output=True, text=True,
+            check=False, capture_output=True, text=True,
         )  # fmt: skip
+    if run.returncode != 0:
+        raise SystemExit(f"web/check.mjs failed:\n{run.stderr}")
     got = json.loads(run.stdout)
 
     count_mismatch, worst_fk = 0, 0.0
@@ -319,7 +427,7 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
         for q in qs:
             worst_fk = max(worst_fk, float(np.abs(np.asarray(m.fk(np.array(q))) - T).max()))
     unlocated, arc_mismatch, worst_chart_fk, samples, branch_mismatch = 0, 0, 0.0, 0, 0
-    for (T, py_arcs, py_all), g in zip(chart_expect, got["charts"], strict=True):
+    for (m, T, py_arcs, py_all), g in zip(chart_expect, got["charts"], strict=True):
         branch_mismatch += not same_branches(py_all, g["all"])
         if g["chart"] < 0:
             unlocated += 1
@@ -333,15 +441,18 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
         arc_mismatch += not match
         for q in g["samples"]:
             samples += 1
-            err = float(np.abs(np.asarray(panda.fk(np.array(q))) - T).max())
+            err = float(np.abs(np.asarray(m.fk(np.array(q))) - T).max())
             worst_chart_fk = max(worst_chart_fk, err)
     worst_kin = 0.0
     for (xpos, xmat), poses in zip(kin_expect, got["kinematics"], strict=True):
         p, r = np.array([g["p"] for g in poses]), np.array([g["R"] for g in poses])
         worst_kin = max(worst_kin, float(np.abs(p - xpos).max()), float(np.abs(r - xmat).max()))
     got_collision = got["collision"]
-    collide_mismatch = sum(n != g for (_, n), g in zip(collide_expect, got_collision, strict=True))
-    colliding = {key: sum(n > 0 for k, n in collide_expect if k == key) for key in kin}
+    collide_mismatch = sum(
+        n != g for (_, _, n), g in zip(collide_expect, got_collision, strict=True)
+    )
+    reduce_mismatch = sum((full > 0) != (n > 0) for _, full, n in collide_expect)
+    colliding = {key: sum(n > 0 for k, n, _ in collide_expect if k == key) for key in kin}
 
     def gz(*files: str) -> int:
         return sum(len(gzip.compress((out / f).read_bytes(), 9)) for f in files)
@@ -354,8 +465,8 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
             for f in (
                 "index.html",
                 "app.js",
-                "ssik.js",
-                "ssik.wasm",
+                f"arms/{key}/ssik.js",
+                f"arms/{key}/ssik.wasm",
                 f"arms/{key}/arm.json",
                 f"arms/{key}/arm.glb",
                 *(f"fonts/{f.name}" for f in sorted((out / "fonts").glob("*.woff2"))),
@@ -364,6 +475,13 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
         for key in ARMS
     }
     report = {
+        "snap": {
+            key: {
+                "max_shift_m": max(mv["shift_m"] for mv in moves),
+                "max_tilt_deg": float(np.degrees(max(mv["tilt_rad"] for mv in moves))),
+            }
+            for key, (*_, moves) in kin.items()
+        },
         "solve_targets": len(expect),
         "solve_count_mismatches": count_mismatch,
         "solve_worst_fk": worst_fk,
@@ -375,6 +493,7 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
         "chart_branch_mismatches": branch_mismatch,
         "collision_configs": len(collide_expect),
         "collision_mismatches": collide_mismatch,
+        "collision_reduction_mismatches": reduce_mismatch,
         "collision_colliding": colliding,
         "collision_gzip_bytes": collision_bytes,
         "kinematics_configs": len(kin_expect),
@@ -385,8 +504,8 @@ def check_site(out: Path, kin: dict[str, tuple[mujoco.MjModel, list[int], list[i
     report["pass"] = (
         count_mismatch == 0 and worst_fk < FK_TOL and unlocated == 0
         and arc_mismatch == 0 and worst_chart_fk < FK_TOL and worst_kin < FK_TOL
-        and branch_mismatch == 0 and collide_mismatch == 0
-        and min(colliding.values()) >= MIN_COLLIDING * N_COLLIDE
+        and branch_mismatch == 0 and collide_mismatch == 0 and reduce_mismatch == 0
+        and min(colliding.values()) >= MIN_COLLIDING
         and max(first_view.values()) <= FIRST_VIEW_BUDGET
     )  # fmt: skip
     return report

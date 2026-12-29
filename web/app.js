@@ -8,27 +8,57 @@ import { createGizmo } from './viewer/gizmo.js';
 import { ghost, graphite, porcelain } from './viewer/materials.js';
 import { createStage } from './viewer/stage.js';
 import { createSolver } from './solver.js';
-import loadSsik from './ssik.js';
 
+// The page's arms, in picker order. ghosts: how many ghost copies to draw (a
+// 6R arm's every IK branch, or samples of a 7R arm's elbow swing; see
+// ghostPostures; the Rizon 4's samples are dense, so it shows fewer). swing: ssik has self-motion charts for the arm (its
+// solver's charts), so the elbow swing is sampled from them and the slider
+// follows it; the Rizon 4's postures are ssik's joint-lock samples instead.
+// note: the caption, given the posture counts (7R) or nothing (6R).
 const ARMS = {
-  panda: { id: 1, label: 'Panda', tag: '7R' },
-  z1: { id: 0, label: 'Z1', tag: '6R' },
+  panda: {
+    label: 'Panda', tag: '7R', ghosts: 48, swing: true,
+    note: (n, nIn, free) => `A seven-joint arm can swing its elbow while the hand holds still. ssik samples that swing: ${n} postures here, ${nIn} within the joint limits${free}.`,
+  },
+  iiwa14: {
+    label: 'iiwa 14', tag: '7R', ghosts: 48, swing: true,
+    note: (n, nIn, free) => `The iiwa’s shoulder and wrist each turn about one point, so its elbow swings on a circle around the line between them. ssik samples that circle: ${n} postures here, ${nIn} within the joint limits${free}.`,
+  },
+  rizon4: {
+    label: 'Rizon 4', tag: '7R', ghosts: 8, swing: false,
+    note: (n, nIn, free) => `The Rizon 4 can swing its elbow too, but not on a closed-form curve. ssik locks one joint at 16 angles and solves for the other six: ${n} postures here, ${nIn} within the joint limits${free}.`,
+  },
+  ur5e: {
+    label: 'UR5e', tag: '6R', ghosts: 16,
+    note: () => 'Every joint of the UR5e turns at least half a turn each way, so all of its exact solutions are within its limits.',
+  },
+  yam: {
+    label: 'YAM', tag: '6R', ghosts: 16,
+    note: () => 'The YAM’s shoulder and elbow bend only one way, so usually just one of its exact solutions is within its limits.',
+  },
+  z1: {
+    label: 'Z1', tag: '6R', ghosts: 16,
+    note: () => 'The Z1’s shoulder and elbow bend only one way, so most of its exact solutions are out of its reach.',
+  },
 };
-// Ghost copies per arm: the Z1's every IK branch, or the Panda's samples of
-// its elbow swing (see ghostPostures).
-const N_GHOSTS = { panda: 48, z1: 16 };
 const OK = new THREE.Color('#2f5bd3'), BAD = new THREE.Color('#d9573b'), COLLIDES = new THREE.Color('#c8962e');
 
-// index.html starts fetching ssik.wasm and the first arm before this script loads.
+// index.html starts fetching the first arm and its solver before this script loads.
 const early = window.__early ?? {};
-const wasmBytes = await early.wasm;
-const solver = createSolver(await loadSsik(wasmBytes ? {
-  // Instantiate from the bytes already downloaded, instead of fetching again.
-  instantiateWasm(imports, receive) {
-    WebAssembly.instantiate(wasmBytes, imports).then((r) => receive(r.instance, r.module));
-    return {};
-  },
-} : {}));
+
+// An arm's own ssik solver, arms/<key>/ssik.{js,wasm}: each arm's is separate,
+// so the page downloads only the solvers of the arms it shows.
+async function loadSolver(key) {
+  const { default: loadSsik } = await import(new URL(`arms/${key}/ssik.js`, location.href).href);
+  const wasmBytes = early.key === key ? await early.wasm : null;
+  return createSolver(await loadSsik(wasmBytes ? {
+    // Instantiate from the bytes already downloaded, instead of fetching again.
+    instantiateWasm(imports, receive) {
+      WebAssembly.instantiate(wasmBytes, imports).then((r) => receive(r.instance, r.module));
+      return {};
+    },
+  } : {}));
+}
 
 const stage = createStage(document.getElementById('view'));
 const gizmo = createGizmo(stage);
@@ -65,18 +95,24 @@ const collides = (q) => !!cur.checker?.collides(q);
 // One arm: its drawn copies and its ssik state. Loaded once, kept in memory.
 async function loadPageArm(key) {
   const cfg = ARMS[key];
+  const solving = loadSolver(key);
   const fetched = early.key === key ? { meta: await early.json, glb: await early.glb } : {};
   const { meta, glb } = fetched.meta && fetched.glb ? fetched : await fetchArm(`arms/${key}/`);
   const arm = await loadArm(meta, glb);
-  if (arm.dof !== solver.dof(cfg.id)) throw new Error(`${key}: ${arm.dof} joints in arm.json, ssik has ${solver.dof(cfg.id)}`);
+  const solver = await solving;
+  if (arm.dof !== solver.dof) throw new Error(`${key}: ${arm.dof} joints in arm.json, ssik has ${solver.dof}`);
+  // The browser compiles each WebAssembly function on its first call (25 ms
+  // for the Rizon 4's, against 3 ms after): pay that here, not in the first
+  // solve time the page shows.
+  solver.solve(meta.home_T);
   const solid = arm.copy(stage.world, (s) => (s.dark ? solidMaterials.dark : solidMaterials.light), { shadow: true });
-  const ghosts = Array.from({ length: N_GHOSTS[key] }, () => {
+  const ghosts = Array.from({ length: cfg.ghosts }, () => {
     const material = ghost(OK);
     return { material, copy: arm.copy(stage.world, () => material) };
   });
   const home = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   new THREE.Matrix4().set(...meta.home_T).decompose(home.p, home.q, new THREE.Vector3());
-  return { key, cfg, arm, solid, ghosts, ...solver.limits(cfg.id), home, q: meta.home_q.slice(), all: [], chart: null };
+  return { key, cfg, arm, solver, solid, ghosts, ...solver.limits(), home, q: meta.home_q.slice(), all: [], chart: null };
 }
 
 const loaded = new Map();
@@ -97,34 +133,35 @@ function solveAndShow() {
   if (!cur) return;
   const T = gizmo.targetRowMajor();
   const t0 = performance.now();
-  const all = solver.solve(cur.cfg.id, T);
+  const all = cur.solver.solve(T);
   // In "collision-free", the nearest in-limit solution that is also collision-free.
   const choose = mode === 'free' && cur.checker;
-  const nearest = solver.solve(cur.cfg.id, T, { respectLimits: true, seed: cur.q, max: choose ? -1 : 1 });
+  const nearest = cur.solver.solve(T, { respectLimits: true, seed: cur.q, max: choose ? -1 : 1 });
   lastMs = performance.now() - t0;
   cur.all = all;
   cur.noFree = choose && nearest.length > 0 && nearest.every(collides);
   if (nearest.length) cur.q = (choose && nearest.find((q) => !collides(q))) || nearest[0];
-  if (cur.key === 'panda') {
+  if (cur.cfg.swing) {
     // Each branch of the elbow swing and where it exists. (Its exact in-limit
     // arcs cost ~13 ms a branch, too slow to redo every move for all of them.)
-    const n = solver.panda.charts(T);
-    cur.branches = Array.from({ length: n }, (_, c) => ({ chart: c, domain: solver.panda.domain(c) }));
+    const n = cur.solver.charts.build(T);
+    cur.branches = Array.from({ length: n }, (_, c) => ({ chart: c, domain: cur.solver.charts.domain(c) }));
   }
   show(nearest.length > 0);
 }
 
-// Panda: the self-motion chart the solid arm is on, its parameter t (joint 7's
-// angle) and the in-limit arc containing t.
+// A swinging arm: the self-motion chart the solid arm is on, its parameter t
+// (the Panda's joint 7 angle, the iiwa's swivel angle) and the in-limit arc
+// containing t.
 function solidChart() {
-  if (cur.key !== 'panda') return null;
-  const at = solver.panda.locate(cur.q);
+  if (!cur.cfg.swing) return null;
+  const at = cur.solver.charts.locate(cur.q);
   if (!at) return null;
-  const arc = solver.panda.arcs(at.chart).find(([lo, hi]) => at.t >= lo - 1e-6 && at.t <= hi + 1e-6) ?? null;
+  const arc = cur.solver.charts.arcs(at.chart).find(([lo, hi]) => at.t >= lo - 1e-6 && at.t <= hi + 1e-6) ?? null;
   return { ...at, arc };
 }
 const chartQ = (chart, t) => {
-  const q = solver.panda.q(chart, t);
+  const q = cur.solver.charts.q(chart, t);
   return q && intoLimits(q); // chart postures come without the whole-turn wrap
 };
 const swings = (chart) => chart?.arc && chart.arc[1] - chart.arc[0] > 1e-3;
@@ -134,8 +171,8 @@ const swings = (chart) => chart?.arc && chart.arc[1] - chart.arc[0] > 1e-3;
 let mode = 'limits';
 const shown = (q, ok = inLimits(q)) => mode === 'all' || (ok && (mode === 'limits' || !collides(q)));
 
-// The Panda's ghosts: its elbow swing sampled on a fine grid of t (joint 7's
-// angle) along every branch, each posture checked against the limits. "All
+// A swinging arm's ghosts: its elbow swing sampled on a fine grid of t along
+// every branch, each posture checked against the limits. "All
 // branches" shows every m-th grid point; "within limits" shows those of them
 // that are within the limits, so it is exactly the all-branches set filtered,
 // and "collision-free" filters those again.
@@ -181,7 +218,7 @@ function swingSamples() {
 function ghostPostures() {
   const k = cur.ghosts.length;
   const spread = (list) => (list.length <= k ? list : Array.from({ length: k }, (_, i) => list[Math.floor((i * list.length) / k)]));
-  if (cur.key === 'panda') return spread(swingSamples());
+  if (cur.cfg.swing) return spread(swingSamples());
   return spread(cur.all.filter((q) => shown(q)));
 }
 
@@ -213,16 +250,18 @@ function showTally(reachable) {
   const nFree = cur.checker ? all.filter((q) => inLimits(q) && !collides(q)).length : null;
   const free = nFree === null ? '' : ` · <b>${nFree}</b> collision-free`;
   const big = document.getElementById('n-all'), cap = document.getElementById('cap'), note = document.getElementById('note');
-  if (cur.key === 'panda') {
+  if (cur.cfg.tag === '7R') {
     big.textContent = all.length ? '∞' : '0';
     const deg = chart?.arc ? Math.round(((chart.arc[1] - chart.arc[0]) * 180) / Math.PI) : null;
-    cap.innerHTML = deg !== null ? `postures hold this pose · <b>${deg}°</b> elbow swing within limits` : 'postures hold this pose';
+    cap.innerHTML = deg !== null ? `postures hold this pose · <b>${deg}°</b> elbow swing within limits`
+      : cur.cfg.swing || !all.length ? 'postures hold this pose'
+      : `postures hold this pose · <b>${nIn}</b> sampled within limits${free}`;
     const freeNote = nFree === null ? '' : `, ${nFree} of them free of self-collision`;
-    note.textContent = `A seven-joint arm can swing its elbow while the hand holds still. ssik samples that swing: ${all.length} postures here, ${nIn} within the joint limits${freeNote}.`;
+    note.textContent = cur.cfg.note(all.length, nIn, freeNote);
   } else {
     big.textContent = all.length;
     cap.innerHTML = `exact solutions · <b>${nIn}</b> within joint limits${free}`;
-    note.textContent = 'The Z1’s shoulder and elbow bend only one way, so most of its exact solutions are out of its reach.';
+    note.textContent = cur.cfg.note();
   }
   document.getElementById('timing').textContent = `${lastMs.toFixed(2)} ms per move, in WebAssembly`;
   document.getElementById('status').textContent =
@@ -267,10 +306,15 @@ async function select(key) {
   }
   cur = next;
   document.body.dataset.arm = key;
+  if (cur.cfg.swing) document.body.dataset.swing = '';
+  else delete document.body.dataset.swing;
   attachChecker(cur);
   const t = cur.lastTarget ?? cur.home;
   gizmo.setTarget(t.p, t.q);
   for (const b of document.querySelectorAll('#arms button')) b.classList.toggle('on', b.dataset.key === key);
+  armPick.value = key;
+  fitPick();
+  document.querySelector('#arms .tag').textContent = cur.cfg.tag;
   history.replaceState(null, '', `?arm=${key}`);
   solveAndShow();
   fit();
@@ -292,13 +336,26 @@ function freeRegion() {
       return { region: { x: left, y: 0, w: right - left, h: H }, fill: 1.5 };
     }
     case 'auto': {
-      // The larger of the band under the text and the column between it.
-      const top = Math.max(box('header').bottom, box('#tally').bottom);
-      const bottom = Math.min(...['#elbow', '#arms', 'footer', '#tools'].map(box).filter((r) => r.height > 0).map((r) => r.top));
-      const band = { x: 0, y: top, w: W, h: bottom - top };
-      const column = { x: box('header').right, y: 0, w: box('#tally').left - box('header').right, h: H };
+      // The free rectangle with the longest short side, above the controls:
+      // the band under all the text, the column between the header and the
+      // tally, or the space under one of them beside the other.
+      const head = box('header'), tally = box('#tally');
+      const controls = ['#arms', 'footer', '#tools', ...(elbow.classList.contains('off') ? [] : ['#elbow'])];
+      // A region keeps GAP from the text above it and the controls below: the
+      // arm (filled at 1.5) and the handle on its hand, drawn at a fixed size
+      // on screen, may reach past the region.
+      const GAP = 56;
+      const bottom = Math.min(...controls.map(box).filter((r) => r.height > 0).map((r) => r.top)) - GAP / 2;
+      const below = Math.max(head.bottom, tally.bottom) + GAP;
+      const underHead = head.bottom + GAP, underTally = tally.bottom + GAP;
+      const candidates = [
+        { x: 0, y: below, w: W, h: bottom - below },
+        { x: head.right, y: 0, w: tally.left - head.right, h: bottom },
+        { x: 0, y: underHead, w: tally.left, h: bottom - underHead },
+        { x: head.right, y: underTally, w: W - head.right, h: bottom - underTally },
+      ];
       const side = (r) => Math.min(r.w, r.h);
-      return { region: side(band) >= side(column) ? band : column, fill: 1.5 };
+      return { region: candidates.reduce((a, r) => (side(r) > side(a) ? r : a)), fill: 1.5 };
     }
     default:
       return { region: null, fill: 1.026 };
@@ -311,9 +368,12 @@ function freeRegion() {
 // changing never moves it.
 let touched = false;
 addEventListener('pointerdown', () => { touched = true; }, { capture: true });
+// The arm and the ghosts on show: a 6R arm's other branches can reach well
+// beyond it (the UR5e's shoulder flips to the far side of its base).
 function fit() {
   const { region, fill } = freeRegion();
-  stage.frame(cur.solid.meshes, region, fill);
+  const ghosts = cur.ghosts.flatMap((g) => g.copy.meshes.filter((m) => m.visible));
+  stage.frame([...cur.solid.meshes, ...ghosts], region, fill);
 }
 function relayout() {
   if (!cur) return;
@@ -340,13 +400,41 @@ addEventListener('keydown', (e) => {
   if (e.key === 'a') setShowMode(mode === 'all' ? 'limits' : 'all');
   if (e.key === 'f') setShowMode(mode === 'free' ? 'limits' : 'free');
 });
-for (const [key, arm] of Object.entries(ARMS)) {
-  const b = document.createElement('button');
-  b.innerHTML = `${arm.label}<small>${arm.tag}</small>`;
-  b.dataset.key = key;
-  b.onclick = () => select(key);
-  document.getElementById('arms').appendChild(b);
+// The picker: a button per arm in its group (7R, 6R), and the same arms in
+// the phone menu, under the same groups.
+const armPick = document.getElementById('arm-pick');
+const GROUPS = { '7R': 'Seven joints · 7R', '6R': 'Six joints · 6R' };
+for (const [tag, title] of Object.entries(GROUPS)) {
+  const group = document.createElement('div');
+  group.className = 'group';
+  group.dataset.tag = tag;
+  const optgroup = document.createElement('optgroup');
+  optgroup.label = title;
+  for (const [key, arm] of Object.entries(ARMS)) {
+    if (arm.tag !== tag) continue;
+    const b = document.createElement('button');
+    b.textContent = arm.label;
+    b.dataset.key = key;
+    b.onclick = () => select(key);
+    group.appendChild(b);
+    optgroup.appendChild(new Option(arm.label, key));
+  }
+  document.querySelector('#arms .pick').before(group);
+  armPick.appendChild(optgroup);
 }
+armPick.onchange = () => select(armPick.value);
+// A select is as wide as its longest option; fit it to the chosen name instead,
+// so the caret sits beside it.
+const measure = document.createElement('canvas').getContext('2d');
+function fitPick() {
+  const cs = getComputedStyle(armPick);
+  if (cs.display === 'none' || armPick.closest('.pick').offsetParent === null) return;
+  measure.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const text = armPick.selectedOptions[0]?.text ?? '';
+  armPick.style.width = `${Math.ceil(measure.measureText(text).width + parseFloat(cs.paddingRight) + parseFloat(cs.paddingLeft))}px`;
+}
+addEventListener('resize', fitPick);
+document.fonts?.ready.then(fitPick);
 
 document.body.dataset.mode = mode;
 const asked = new URLSearchParams(location.search).get('arm');

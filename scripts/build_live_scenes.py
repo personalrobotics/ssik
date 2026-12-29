@@ -74,8 +74,10 @@ def _pose(d: mujoco.MjData, body: int) -> np.ndarray:
 class MenagerieFk:
     """Menagerie's FK from the arm's base body to the last arm joint's body."""
 
-    def __init__(self, path: Path, dof: int) -> None:
-        self.model = mujoco.MjModel.from_xml_path(str(path))
+    def __init__(self, model: Path | mujoco.MjModel, dof: int) -> None:
+        if not isinstance(model, mujoco.MjModel):
+            model = mujoco.MjModel.from_xml_path(str(model))
+        self.model = model
         self.data = mujoco.MjData(self.model)
         hinges = [
             j

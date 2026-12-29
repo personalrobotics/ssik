@@ -6,7 +6,7 @@
 
 | File | What it does |
 |---|---|
-| `scripts/web_arm.py` | Exports a MuJoCo model to `arm.json` (kinematic tree and drawn geoms) and `arm.glb` (meshes). `geom_poses` gives MuJoCo's poses to check against. |
+| `scripts/web_arm.py` | Exports a MuJoCo model to `arm.json` (kinematic tree and drawn geoms) and `arm.glb` (meshes). `geom_poses` gives MuJoCo's poses to check against; `snap_joints` moves a model's joint axes onto given lines (here, the solver's). |
 | `viewer/kinematics.js` | Poses every geom at joint angles q, as `mj_kinematics` does for a tree of hinges. |
 | `viewer/arm.js` | Loads an arm and makes drawn copies (a solid arm, ghosts), each posed with `copy.pose(q)`. |
 | `viewer/stage.js` | Renderer, camera, lights and floor, with a z-up `world` group. |
@@ -27,7 +27,7 @@ stage.start();
 ```
 
 **The ssik page**:
-- `ssik_web.cc` is ssik's generated solvers as a C ABI, compiled to `ssik.wasm`.
+- `ssik_web.cc` is one arm's generated solver as a C ABI, compiled once per arm to `arms/<key>/ssik.wasm`, so the page loads only the solvers of the arms it shows.
 - `solver.js` wraps that ABI in plain arrays.
 - `app.js` is the page itself.
 - `check.mjs` runs `solver.js` and `viewer/kinematics.js` under Node, so the build can compare them with the Python prebuilts and with MuJoCo.

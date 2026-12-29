@@ -61,12 +61,21 @@
   #elbow input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 5px rgba(47,91,211,0.15); }
   #elbow.off { opacity: 0; } #elbow.off input { pointer-events: none; }
 
-  #arms { left: 48px; bottom: 40px; display: flex; gap: 28px; align-items: baseline; }
+  /* The arm picker: the names in two groups, 7R and 6R, side by side (stacked
+     on narrower screens); phones get a native menu (.pick) instead. */
+  #arms { left: 48px; bottom: 40px; display: flex; gap: 40px; align-items: baseline; }
+  #arms .group { display: flex; gap: 22px; align-items: baseline; }
+  #arms .group::before, #arms .tag { font: 500 10px 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: var(--muted); }
+  #arms .group::before { content: attr(data-tag); margin-right: -6px; }
   #arms button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted);
     font: 400 28px 'Instrument Serif', serif; transition: color 0.2s; }
   #arms button:hover { color: var(--ink); }
   #arms button.on { color: var(--ink); text-decoration: underline; text-underline-offset: 8px; text-decoration-thickness: 1px; }
-  #arms button small { font: 500 10px 'JetBrains Mono', monospace; letter-spacing: 0.14em; margin-left: 8px; vertical-align: 6px; }
+  #arms .pick { display: none; align-items: baseline; gap: 10px; }
+  #arms .sel { position: relative; }
+  #arms select { -webkit-appearance: none; appearance: none; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; background: none;
+    font: 400 24px 'Instrument Serif', serif; color: var(--ink); padding: 4px 22px 2px 0; margin: 0; cursor: pointer; }
+  #arms .sel::after { content: '▾'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--muted); pointer-events: none; }
 
   /* Move / rotate and next-solution buttons: for touch screens, which have no keys. */
   #tools { display: none; left: 50%; transform: translateX(-50%); bottom: 34px; gap: 8px; align-items: center; }
@@ -77,6 +86,7 @@
 
   footer { right: 48px; bottom: 44px; font: 400 12px 'JetBrains Mono', monospace; color: var(--muted); text-align: right; }
   footer kbd { font: inherit; color: var(--ink); }
+  footer .keys { max-width: 440px; margin-left: auto; }
   footer .touch { display: none; }
   .dot-ok { color: var(--ok); } .dot-bad { color: var(--bad); } .dot-col { color: var(--col); }
   body:not([data-collision=on]) .legend .col { display: none; }
@@ -101,6 +111,8 @@
     :root { --frame: auto; }
     header { max-width: 380px; } h1 { font-size: 54px; } .lede { max-width: 340px; }
     #tally { max-width: 330px; } #note { max-width: 290px; }
+    #arms { flex-direction: column; gap: 4px; }
+    #elbow { bottom: 132px; } /* above the stacked arm groups */
   }
 
   /* Phones held upright: the header on top, one panel at the bottom, the arm between. */
@@ -129,13 +141,13 @@
     #status:empty { display: none; }
     #elbow { grid-area: elbow; }
     #elbow label { margin-bottom: 0; font-size: 9px; }
-    #arms { grid-area: arms; gap: 20px; }
-    #arms button { font-size: 24px; padding: 6px 0; }
+    #arms { grid-area: arms; }
+    #arms .group { display: none; } #arms .pick { display: flex; }
     #tools { grid-area: tools; }
     footer { grid-area: foot; text-align: left; font-size: 11px; }
     footer .keys { display: none; }
     body:not([data-mode=all]):not([data-collision=on]) footer .legend { display: none; }
-    body[data-arm=z1] #elbow { display: none; }
+    body:not([data-swing]) #elbow { display: none; }
   }
   @media (max-width: 430px) and (min-height: 501px) {
     .links a[href="docs/quickstart/"] { display: none; }
@@ -152,8 +164,8 @@
     .lede { display: none; }
     .links { margin-top: 0; display: flex; flex-direction: column; align-items: flex-start; }
     .links a { margin: 0; border: 0; padding: 7px 0; text-decoration: underline; text-underline-offset: 4px; }
-    #arms { left: calc(16px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); gap: 18px; }
-    #arms button { font-size: 24px; padding: 6px 0; }
+    #arms { left: calc(16px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); }
+    #arms .group { display: none; } #arms .pick { display: flex; }
 
     #panel { display: grid; position: fixed; top: 0; bottom: 0; right: 0; width: min(320px, 38vw); align-content: end;
       grid-template-areas: "tally" "elbow" "tools" "foot"; gap: 10px;
@@ -174,7 +186,7 @@
     footer { grid-area: foot; font-size: 11px; }
     footer .keys { display: none; }
     body:not([data-mode=all]):not([data-collision=on]) footer .legend { display: none; }
-    body[data-arm=z1] #elbow { display: none; }
+    body:not([data-swing]) #elbow { display: none; }
   }
 </style>
 <script>
@@ -182,10 +194,13 @@
   window.__early = (() => {
     const key = new URLSearchParams(location.search).get('arm') || 'panda';
     const get = (url, as) => fetch(url).then((r) => (r.ok ? r[as]() : null)).catch(() => null);
-    return { key, wasm: get('ssik.wasm', 'arrayBuffer'), json: get(`arms/${key}/arm.json`, 'json'), glb: get(`arms/${key}/arm.glb`, 'arrayBuffer') };
+    const preload = document.createElement('link');
+    preload.rel = 'modulepreload';
+    preload.href = `arms/${key}/ssik.js`;
+    document.head.appendChild(preload);
+    return { key, wasm: get(`arms/${key}/ssik.wasm`, 'arrayBuffer'), json: get(`arms/${key}/arm.json`, 'json'), glb: get(`arms/${key}/arm.glb`, 'arrayBuffer') };
   })();
 </script>
-<link rel="modulepreload" href="ssik.js">
 </head>
 <body>
 <div id="view"></div>
@@ -209,7 +224,9 @@
     <label for="elbow-t">Swing the elbow · the hand stays still</label>
     <input id="elbow-t" type="range" min="0" max="1" step="0.0005" value="0.5">
   </div>
-  <nav id="arms" class="chrome hide"></nav>
+  <nav id="arms" class="chrome hide" aria-label="Arm">
+    <label class="pick"><span class="sel"><select id="arm-pick" aria-label="Arm"></select></span><span class="tag"></span></label>
+  </nav>
   <div id="tools" class="chrome hide">
     <div class="seg"><button data-tool="translate" class="on">Move</button><button data-tool="rotate">Rotate</button></div>
     <button data-tool="next" title="Next solution within limits">Next ↻</button>

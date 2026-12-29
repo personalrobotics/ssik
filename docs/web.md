@@ -9,17 +9,24 @@ Drag the hand, and the set is solved again on every movement.
 
 ## What it shows
 
-The page has two arms, chosen to show the two kinds of answer.
+The page has six arms, in two groups that show the two kinds of answer.
 
-The **Unitree Z1** is a six-joint arm. At a reachable pose it has finitely many solutions,
-up to eight for its geometry, and the page draws each one. Most of them are outside the
-Z1's joint limits, because its shoulder and elbow bend in only one direction.
+The six-joint arms, the **Universal Robots UR5e**, the **I2RT YAM** and the **Unitree
+Z1**, have finitely many solutions at a reachable pose, up to eight for their geometries,
+and the page draws each one. Their joint limits decide how many of them the arm can use:
+every joint of the UR5e turns at least half a turn each way, so all of its solutions are
+within its limits, while the YAM's and the Z1's shoulders and elbows bend in only one
+direction, so usually just one of theirs is.
 
-The **Franka Panda** has seven joints, so at a reachable pose it can swing its elbow while
-the hand holds still. Its solutions are curves rather than points
-([self-motion charts](solutions.md#the-redundant-arms-other-answers-self-motion-charts)).
-The page samples postures along every branch, and a slider moves the solid arm along its
-own branch while the hand stays in place.
+The seven-joint arms, the **Franka Panda**, the **KUKA LBR iiwa 14** and the **Flexiv
+Rizon 4**, can swing their elbows while the hand holds still, so their solutions are
+curves rather than points. For the Panda and the iiwa, ssik follows those curves
+exactly ([self-motion charts](solutions.md#the-redundant-arms-other-answers-self-motion-charts)):
+the page samples postures along every branch, and a slider moves the solid arm along its
+own branch while the hand stays in place. The iiwa's shoulder and wrist each turn about
+one point, so its branches are circles of the elbow around the line between them. The
+Rizon 4 has no such closed form; ssik locks one of its joints at 16 angles and solves for
+the other six, and the page draws a selection of those samples, with no slider.
 
 Three views select which postures are drawn:
 
@@ -39,11 +46,15 @@ a desktop, the keys listed at the bottom of the page do the same.
 
 ## What runs in the browser
 
-Nothing on the page is precomputed. ssik's generated C++ solvers for the two arms are
-compiled to WebAssembly, and every movement of the handle calls them, as a Python program
-would call `solve()`. The arms are drawn from the
+Nothing on the page is precomputed. ssik's generated C++ solver for each arm is compiled
+to its own WebAssembly module, and every movement of the handle calls it, as a Python
+program would call `solve()`. The page downloads the solver of the arm it shows first,
+and the others once it is ready. The arms are drawn from the
 [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) models, posed by a
-small JavaScript forward-kinematics routine. The collision-free view uses MuJoCo's own
+small JavaScript forward-kinematics routine. Menagerie rounds some arms' dimensions (the
+UR5e's to the millimetre), so before an arm is exported each of its joint axes is moved
+onto the axis ssik solves for, by at most 2 mm and 0.1°; the drawn arm is then the solved
+arm, and `check.json` records each arm's largest move. The collision-free view uses MuJoCo's own
 collision pipeline, compiled to WebAssembly from the MuJoCo release the project is locked
 to, and is downloaded only when that view is first chosen, so the first view does not
 pay for it.
@@ -55,11 +66,15 @@ browser code agrees with the Python library and with MuJoCo:
 
 - the WebAssembly solver against the Python prebuilts on seeded random targets: the same
   number of solutions for each target, every solution on its target to 1e-9, and for the
-  Panda the same self-motion branches and in-limit arcs to 1e-6;
+  Panda and the iiwa the same self-motion branches and in-limit arcs to 1e-6;
 - the JavaScript forward kinematics against MuJoCo, for every drawn part, to 1e-9;
-- the browser collision check against Python MuJoCo on the full Menagerie models, with
+- the browser collision check against Python MuJoCo on the same collision model, with
   the same number of penetrating contacts at thousands of random postures per arm;
-- the first view's download size against a fixed budget.
+- that collision model against the full Menagerie model, with the same verdict,
+  colliding or free, at every one of those postures. The model keeps only the collision
+  geometry, and only the outer hull of each mesh, which is all MuJoCo collides; the
+  number of contacts can differ where the hull's faces are merged differently;
+- the first view's download size, for each arm, against a fixed budget.
 
 The results are published with the page as
 [`check.json`](https://personalrobotics.github.io/ssik/check.json).
