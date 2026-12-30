@@ -31,7 +31,7 @@ and `ssik build` makes one from your own URDF.
 
 ## Use a prebuilt arm (`ssik.prebuilt`)
 
-The wheel ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> ready-to-import artifacts, grouped by vendor below (expand a vendor to see its arms). Each imports as `ssik.prebuilt.<vendor>.<module>` (e.g. `from ssik.prebuilt.universal_robots import ur5_ik`) and the flat `from ssik.prebuilt import ur5_ik` alias still works. Each was built against a specific URDF (or extracted spec); `T_target` is the pose of `EE_LINK` expressed in `BASE_LINK`:
+The wheel ships <!-- AUTOGEN:arm_count -->89<!-- /AUTOGEN --> ready-to-import artifacts, grouped by vendor below (expand a vendor to see its arms). Each imports as `ssik.prebuilt.<vendor>.<module>` (e.g. `from ssik.prebuilt.universal_robots import ur5_ik`) and the flat `from ssik.prebuilt import ur5_ik` alias still works. Each was built against a specific URDF (or extracted spec); `T_target` is the pose of `EE_LINK` expressed in `BASE_LINK`:
 
 <!-- AUTOGEN:prebuilt_table -->
 <details markdown="1">
@@ -324,12 +324,18 @@ The wheel ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> ready-to-import ar
 </details>
 
 <details markdown="1">
-<summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (2 arms)</summary>
+<summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (8 arms)</summary>
 
 | Module | Arm | Class | base_link | ee_link |
 |---|---|---|---|---|
 | `viperx300s_ik` | Trossen ViperX 300s | Pieper 6R (spherical wrist) | `base_link` | `gripper_link` |
 | `widowx250s_ik` | Trossen WidowX 250s | Pieper 6R (spherical wrist) | `wx250s/base_link` | `wx250s/gripper_link` |
+| `widowx_core_ik` | Trossen WidowX Core | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `widowx_pro_ik` | Trossen WidowX Pro | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `widowx_heavy_ik` | Trossen WidowX Heavy | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `widowx_ai_ik` | Trossen WidowX AI | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `glide_left_ik` | Trossen Glide Left | three-parallel 6R (UR-class) | `base_link` | `link_6` |
+| `glide_right_ik` | Trossen Glide Right | three-parallel 6R (UR-class) | `base_link` | `link_6` |
 
 </details>
 <!-- /AUTOGEN -->

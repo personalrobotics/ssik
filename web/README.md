@@ -1,6 +1,6 @@
 # The interactive page
 
-`scripts/build_web.py --out <dir>` builds the page into a static site and checks it; its docstring has the details. The code is two layers.
+`scripts/build_web.py --out <dir>` builds the page into a static site and checks it; pass the two pinned model checkouts with `--menagerie` and `--trossen` (see [building the page](../docs/web.md#building-and-reusing-it)). The code is two layers.
 
 **The viewer** (`viewer/`, and `scripts/web_arm.py` to export arms) draws MuJoCo arms with three.js. It has no ssik code, so another project can copy it as is.
 

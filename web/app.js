@@ -15,6 +15,7 @@ import { createSolver } from './solver.js';
 // solver's charts), so the elbow swing is sampled from them and the slider
 // follows it; the Rizon 4's postures are ssik's joint-lock samples instead.
 // note: the caption, given the posture counts (7R) or nothing (6R).
+const trossen = (label, note) => ({ label, note: () => note, tag: '6R', group: 'Trossen Robotics · 6R', ghosts: 8 });
 const ARMS = {
   panda: {
     label: 'Panda', tag: '7R', ghosts: 48, swing: true,
@@ -40,6 +41,22 @@ const ARMS = {
     label: 'Z1', tag: '6R', ghosts: 16,
     note: () => 'The Z1’s shoulder and elbow bend only one way, so most of its exact solutions are out of its reach.',
   },
+  wxcore: trossen('WidowX Core',
+    'The Core’s shoulder, elbow and wrist pitch axes are parallel. Drag the hand to see how their angles change together.'),
+  wxpro: trossen('WidowX Pro',
+    'The Pro and Core have the same joint arrangement. Switch to All branches to see which solutions exceed the Pro’s limits.'),
+  wxheavy: trossen('WidowX Heavy',
+    'The Heavy’s longer links give it more reach than the Core and Pro. Its elbow can bend past 180°.'),
+  wxai: trossen('WidowX AI',
+    'The WidowX AI’s elbow bends through 135°. Watch which postures stay inside that range as you move the hand.'),
+  wx250s: trossen('WidowX 250s',
+    'The last three axes meet at the wrist. Rotate the hand to see how the wrist can reach the same orientation in different ways.'),
+  vx300s: trossen('ViperX 300s',
+    'The ViperX has a spherical wrist like the WidowX 250s, with longer links between the shoulder, elbow and wrist.'),
+  glide_left: trossen('Glide Left',
+    'The left Glide is a passive teleoperation arm. The target follows the handle, with the trigger held still.'),
+  glide_right: trossen('Glide Right',
+    'The right Glide is a passive teleoperation arm. The target follows the handle, with the trigger held still.'),
 };
 const OK = new THREE.Color('#2f5bd3'), BAD = new THREE.Color('#d9573b'), COLLIDES = new THREE.Color('#c8962e');
 
@@ -312,8 +329,23 @@ function cycle() {
   show(true);
 }
 
+let requested;
 async function select(key) {
-  const next = await getArm(key);
+  requested = key;
+  let next;
+  try {
+    next = await getArm(key);
+  } catch (error) {
+    loaded.delete(key);
+    if (!cur) throw error;
+    if (key === requested) {
+      armPick.value = cur.key;
+      fitPick();
+      document.getElementById('status').textContent = `Could not load ${ARMS[key].label}. Try again.`;
+    }
+    return;
+  }
+  if (key !== requested) return; // Keep the most recent choice when loads overlap.
   if (cur) {
     cur.lastTarget = { p: gizmo.target.position.clone(), q: gizmo.target.quaternion.clone() };
     cur.solid.hide();
@@ -326,7 +358,6 @@ async function select(key) {
   attachChecker(cur);
   const t = cur.lastTarget ?? cur.home;
   gizmo.setTarget(t.p, t.q);
-  for (const b of document.querySelectorAll('#arms button')) b.classList.toggle('on', b.dataset.key === key);
   armPick.value = key;
   fitPick();
   document.querySelector('#arms .tag').textContent = cur.cfg.tag;
@@ -415,27 +446,18 @@ addEventListener('keydown', (e) => {
   if (e.key === 'a') setShowMode(mode === 'all' ? 'limits' : 'all');
   if (e.key === 'f') setShowMode(mode === 'free' ? 'limits' : 'free');
 });
-// The picker: a button per arm in its group (7R, 6R), and the same arms in
-// the phone menu, under the same groups.
+// One grouped picker on all screens, so the names never overlap the controls.
 const armPick = document.getElementById('arm-pick');
-const GROUPS = { '7R': 'Seven joints · 7R', '6R': 'Six joints · 6R' };
-for (const [tag, title] of Object.entries(GROUPS)) {
-  const group = document.createElement('div');
-  group.className = 'group';
-  group.dataset.tag = tag;
-  const optgroup = document.createElement('optgroup');
-  optgroup.label = title;
-  for (const [key, arm] of Object.entries(ARMS)) {
-    if (arm.tag !== tag) continue;
-    const b = document.createElement('button');
-    b.textContent = arm.label;
-    b.dataset.key = key;
-    b.onclick = () => select(key);
-    group.appendChild(b);
-    optgroup.appendChild(new Option(arm.label, key));
+const groups = new Map();
+for (const [key, arm] of Object.entries(ARMS)) {
+  const title = arm.group ?? (arm.tag === '7R' ? 'Seven joints · 7R' : 'Six joints · 6R');
+  if (!groups.has(title)) {
+    const group = document.createElement('optgroup');
+    group.label = title;
+    armPick.appendChild(group);
+    groups.set(title, group);
   }
-  document.querySelector('#arms .pick').before(group);
-  armPick.appendChild(optgroup);
+  groups.get(title).appendChild(new Option(arm.label, key));
 }
 armPick.onchange = () => select(armPick.value);
 // A select is as wide as its longest option; fit it to the chosen name instead,
@@ -471,6 +493,3 @@ window.__page = {
   },
   stage,
 };
-// Fetch the other arms once the page is idle, so switching is instant.
-const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 500));
-idle(() => { for (const k of Object.keys(ARMS)) if (k !== first) getArm(k); });

@@ -1,0 +1,36 @@
+<mujoco model="glide_left">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="base_link" pos="0 0 0" quat="1 0 0 0">
+      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+      <body name="link_1" pos="0 0 0.09554" quat="1 0 0 0">
+        <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+        <joint name="joint_0" type="hinge" pos="0 0 0" axis="0 0 1" range="-3.14159265 3.14159265"/>
+        <body name="link_2" pos="0.02 0.06 0.0435" quat="1 0 0 0">
+          <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+          <joint name="joint_1" type="hinge" pos="0 0 0" axis="0 1 0" range="0 3.14159265"/>
+          <body name="link_3" pos="-0.264 0 0" quat="1 0 0 0">
+            <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+            <joint name="joint_2" type="hinge" pos="0 0 0" axis="0 -1 0" range="0 2.35619449"/>
+            <body name="link_4" pos="0.245 -0.0692419 0.06" quat="0.983843693302 0 0.179029570601 0">
+              <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+              <joint name="joint_3" type="hinge" pos="0 0 0" axis="0 -1 0" range="-1.57079633 1.57079633"/>
+              <body name="link_5" pos="0 0.00927356 0.0176" quat="1 0 0 0">
+                <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                <joint name="joint_4" type="hinge" pos="0 0 0" axis="0 0 -1" range="-1.57079633 1.57079633"/>
+                <body name="link_6" pos="0.0435847 0 -0.0176" quat="0.902231512812 -0.431252011344 0 0">
+                  <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                  <joint name="joint_5" type="hinge" pos="0 0 0" axis="1 0 0" range="-3.14159265 3.14159265"/>
+                  <body name="trigger" pos="0.114138 -0.012 0.0116" quat="1 0 0 0">
+                    <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    <joint name="joint_6" type="hinge" pos="0 0 0" axis="0 -1 0" range="0 0.78539816"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

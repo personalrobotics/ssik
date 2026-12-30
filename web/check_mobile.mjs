@@ -87,7 +87,8 @@ try {
         hit: document.elementFromPoint(x, y)?.id,
         options: Array.from(el.options, (o) => o.value), value: el.value };
     })()`);
-    assert.deepEqual(pick.options, ['panda', 'iiwa14', 'rizon4', 'ur5e', 'yam', 'z1']);
+    assert.deepEqual(pick.options, ['panda', 'iiwa14', 'rizon4', 'ur5e', 'yam', 'z1',
+      'wxcore', 'wxpro', 'wxheavy', 'wxai', 'wx250s', 'vx300s', 'glide_left', 'glide_right']);
     assert.equal(pick.value, 'panda');
     assert.ok(pick.width > 0 && pick.height >= 44, 'picker is too small or hidden');
     assert.equal(pick.hit, 'arm-pick', `${width}×${height}: picker is not hit-testable`);
@@ -99,7 +100,7 @@ try {
     // before moving to the next viewport; the test covers the real tap.
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-    console.log(`${width}×${height}: six options, trusted touch reaches picker`);
+    console.log(`${width}×${height}: ${pick.options.length} options, trusted touch reaches picker`);
   }
 } finally {
   sock?.close();

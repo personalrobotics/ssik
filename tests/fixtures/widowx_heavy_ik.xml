@@ -1,0 +1,55 @@
+<mujoco model="wxheavy">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="base_link" pos="0 0 0" quat="1 0 0 0">
+      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+      <body name="link_1" pos="0 0 0.109" quat="1 0 0 0">
+        <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+        <joint name="joint_0" type="hinge" pos="0 0 0" axis="0 0 1" range="-2.87979327 2.87979327"/>
+        <body name="link_2" pos="0.032576 0 0.0485" quat="1 0 0 0">
+          <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+          <joint name="joint_1" type="hinge" pos="0 0 0" axis="0 1 0" range="0 3.83972435"/>
+          <body name="link_3" pos="-0.43 0 0" quat="1 0 0 0">
+            <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+            <joint name="joint_2" type="hinge" pos="0 0 0" axis="0 -1 0" range="0 3.75245789"/>
+            <body name="link_4" pos="0.405655 0 0.0651" quat="1 0 0 0">
+              <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+              <joint name="joint_3" type="hinge" pos="0 0 0" axis="0 -1 0" range="-1.57079633 1.57079633"/>
+              <body name="link_5" pos="0.065 0 0.048" quat="1 0 0 0">
+                <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                <joint name="joint_4" type="hinge" pos="0 0 0" axis="0 0 -1" range="-1.57079633 1.57079633"/>
+                <body name="link_6" pos="-0.009 0 -0.048" quat="1 0 0 0">
+                  <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                  <joint name="joint_5" type="hinge" pos="0 0 0" axis="1 0 0" range="-2.00712864 2.00712864"/>
+                  <body name="camera_mount" pos="0.102 0 0" quat="1 0 0 0">
+                    <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                  </body>
+                  <body name="wrist_camera_link" pos="0.0933 0 0.05677" quat="0.976296030863 0 0.216439506842 0">
+                    <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    <body name="wrist_camera_center" pos="0 0 0.01525" quat="1 0 0 0">
+                      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    </body>
+                  </body>
+                  <body name="carriage_right" pos="0.1265 -0.0225 0" quat="0.707106781187 0 0 0.707106781187">
+                    <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    <joint name="right_carriage_joint" type="slide" pos="0 0 0" axis="-1 0 0" range="0 0.045"/>
+                    <body name="gripper_right" pos="0 0 0" quat="0.707106781187 0.707106781187 0 0">
+                      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    </body>
+                  </body>
+                  <body name="carriage_left" pos="0.1265 0.0225 0" quat="0 0.707106781187 -0.707106781187 0">
+                    <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    <joint name="left_carriage_joint" type="slide" pos="0 0 0" axis="-1 0 0" range="0 0.045"/>
+                    <body name="gripper_left" pos="0 0 0" quat="0.707106781187 0.707106781187 0 0">
+                      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

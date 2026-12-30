@@ -711,6 +711,8 @@
   "gen3_lite_ik": {},
   "gen62_ik": {},
   "gen72_ik": {},
+  "glide_left_ik": {},
+  "glide_right_ik": {},
   "gp8_ik": {
    "near_singular/0": {
     "stabilized": false,
@@ -6902,6 +6904,10 @@
    }
   },
   "widowx250s_ik": {},
+  "widowx_ai_ik": {},
+  "widowx_core_ik": {},
+  "widowx_heavy_ik": {},
+  "widowx_pro_ik": {},
   "xarm6_ik": {},
   "xarm7_ik": {},
   "xmatecr7_ik": {

@@ -18,7 +18,7 @@ to call inside a control loop. Every solution of a six-joint arm takes
 branches take <!-- AUTOGEN:solve_time_7r -->0.12–2.7 ms<!-- /AUTOGEN -->, measured over
 the prebuilt arms ([How it compares](https://personalrobotics.github.io/ssik/docs/comparison/)).
 Every configuration it returns has been checked against the robot's own forward kinematics.
-The library ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms, and
+The library ships <!-- AUTOGEN:arm_count -->89<!-- /AUTOGEN --> prebuilt arms, and
 `ssik build` specializes the same pipeline to a new robot from its URDF.
 
 <a href="https://personalrobotics.github.io/ssik/"><picture>
@@ -29,7 +29,7 @@ The library ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms, a
 [View the animation directly](https://raw.githubusercontent.com/personalrobotics/ssik/3f2ed347d0bf3f4a15e0f0e6b7a8391dd517f766/docs/figures/hero.webp).
 
 *[The interactive page](https://personalrobotics.github.io/ssik/) solves in the browser.
-Drag the hand of one of six arms, from the Franka Panda to the UR5e, and every posture
+Drag the hand of one of fourteen arms, from the Franka Panda to the WidowX Core, and every posture
 that reaches it is drawn as a ghost: all branches, those within the joint limits, or those also free of
 self-collision.*
 
@@ -132,7 +132,7 @@ check the result against your robot.
 <!-- AUTOGEN:class_table -->
 | Kinematic class | Arms | Prebuilt |
 |---|:---:|---|
-| three-parallel 6R | 21 | UR5, UR3e, UR5e, UR10e, UR16e, UR20, UR30, Z1, Thor, Core, Spark, UR7E, UR12E, UR15, UR18, CR5, Nova5, ECO62, ECO63, ECO65, GEN62 |
+| three-parallel 6R | 27 | UR5, UR3e, UR5e, UR10e, UR16e, UR20, UR30, Z1, Thor, Core, Spark, UR7E, UR12E, UR15, UR18, CR5, Nova5, ECO62, ECO63, ECO65, GEN62, WidowX Core, WidowX Pro, WidowX Heavy, WidowX AI, Glide Left, Glide Right |
 | Pieper 6R | 18 | Puma 560, M-710iC, JACO j2s6s300, IRB 120, IRB 1600, IRB 6700, KR 6 R900, KR 210 R2700, GP8, RS007N, LR Mate 200iD, R-2000iC/210L, RX160, RV-4FR, HH020, VS-060, ViperX 300s, WidowX 250s |
 | non-Pieper 6R | 15 | JACO 2, xArm6, CRX-3iA, CRX-5iA, CRX-10iA, CRX-10iA/LP, CRX-20iA/L, CRX-30iA, CRX-10iA/L, YAM, big_yam, Gen3 Lite, HC10, xMate CR7, xMate SR3 |
 | approximately-spherical-wrist 6R | 6 | PiPER, M1013, M0609, RM65, RML63 II, RML63 III |
@@ -151,11 +151,11 @@ its measured speed and accuracy in [Arm coverage](https://personalrobotics.githu
 
 | Capability | Status | Details |
 | --- | --- | --- |
-| Every IK branch for 6R arms; sampled branches for 7R arms | Implemented for <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms and for URDFs through `ssik build` | [Solutions](https://personalrobotics.github.io/ssik/docs/solutions/) |
+| Every IK branch for 6R arms; sampled branches for 7R arms | Implemented for <!-- AUTOGEN:arm_count -->89<!-- /AUTOGEN --> prebuilt arms and for URDFs through `ssik build` | [Solutions](https://personalrobotics.github.io/ssik/docs/solutions/) |
 | Self-motion of 7R arms as continuous curves (`ssik.chart`) | Implemented for spherical-shoulder and SRS 7R arms, and UR-class 6R | [Solutions](https://personalrobotics.github.io/ssik/docs/solutions/#the-redundant-arms-other-answers-self-motion-charts) |
 | Native C++ backend, and header-only C++ solvers | Implemented; the default in the Linux and macOS wheels | [Tuning](https://personalrobotics.github.io/ssik/docs/tuning/), [C++](https://personalrobotics.github.io/ssik/docs/cpp/) |
 | Streaming IK and teleoperation (`ssik.Tracker`, `ssik.teleop`) | Implemented | [Teleoperation](https://personalrobotics.github.io/ssik/docs/teleop/) |
-| Interactive page, with the self-collision check from MuJoCo | Implemented for six arms: Panda, iiwa 14, Rizon 4, UR5e, YAM and Z1 | [The interactive page](https://personalrobotics.github.io/ssik/docs/web/) |
+| Interactive page, with the self-collision check from MuJoCo | Fourteen arms including the Trossen WidowX, ViperX and Glide families | [The interactive page](https://personalrobotics.github.io/ssik/docs/web/) |
 | A MoveIt `KinematicsBase` plugin | Planned ([#493](https://github.com/personalrobotics/ssik/issues/493)) | [C++](https://personalrobotics.github.io/ssik/docs/cpp/) |
 | Collision checking against the environment | Out of scope; use FCL, MuJoCo, or a planner | |
 

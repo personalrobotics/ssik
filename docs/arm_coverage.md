@@ -415,12 +415,18 @@ Each prebuilt's kinematic chain is sourced from a specific upstream URDF (or, fo
 </details>
 
 <details markdown="1">
-<summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (2 arms)</summary>
+<summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (8 arms)</summary>
 
 | Module | Fixture provenance |
 |---|---|
 | `viperx300s_ik` | robot_descriptions / viper_mj_description (MuJoCo Menagerie trossen_vx300s, BSD-3-Clause) |
 | `widowx250s_ik` | robot_descriptions / widow_mj_description (MuJoCo Menagerie trossen_wx250s, BSD-3-Clause) |
+| `widowx_core_ik` | TrossenRobotics/trossen_arm_mujoco @ e836cd3 (wxcore/wxcore.xml, BSD-3-Clause) |
+| `widowx_pro_ik` | TrossenRobotics/trossen_arm_mujoco @ e836cd3 (wxpro/wxpro.xml, BSD-3-Clause) |
+| `widowx_heavy_ik` | TrossenRobotics/trossen_arm_mujoco @ e836cd3 (wxheavy/wxheavy.xml, BSD-3-Clause) |
+| `widowx_ai_ik` | TrossenRobotics/trossen_arm_mujoco @ e836cd3 (wxai/wxai_follower.xml, BSD-3-Clause) |
+| `glide_left_ik` | TrossenRobotics/trossen_arm_mujoco @ e836cd3 (glide_left/glide_left.xml, BSD-3-Clause) |
+| `glide_right_ik` | TrossenRobotics/trossen_arm_mujoco @ e836cd3 (glide_right/glide_right.xml, BSD-3-Clause) |
 
 </details>
 <!-- /AUTOGEN -->

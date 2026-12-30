@@ -116,6 +116,12 @@ _LEGACY_ALIASES: dict[str, str] = {
     "rx75_right_ik": "realman.rx75_right_ik",
     "rx75s_left_ik": "realman.rx75s_left_ik",
     "rx75s_right_ik": "realman.rx75s_right_ik",
+    "widowx_core_ik": "trossen.widowx_core_ik",
+    "widowx_pro_ik": "trossen.widowx_pro_ik",
+    "widowx_heavy_ik": "trossen.widowx_heavy_ik",
+    "widowx_ai_ik": "trossen.widowx_ai_ik",
+    "glide_left_ik": "trossen.glide_left_ik",
+    "glide_right_ik": "trossen.glide_right_ik",
 }
 
 _PKG = __name__  # "ssik.prebuilt"
