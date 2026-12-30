@@ -30,10 +30,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import base64
 import concurrent.futures
-import gzip
-import hashlib
 import importlib
 import json
 import os
@@ -1320,13 +1317,6 @@ def check_committed(gen_dir: Path, arms: list[str] | None = None) -> int:
             worst_overall = (ratio, arm, detail)
         if not ok:
             stale.append(f"{arm}.hpp (differs from a fresh emit): {detail}")
-            # Temporary #761 diagnostic: recover the exact fresh generated header
-            # from a failing runner without weakening the drift guard.
-            data = fresh_path.read_bytes()
-            packed = base64.b64encode(gzip.compress(data, mtime=0)).decode("ascii")
-            print(f"SSIK_REGEN_HASH {arm} {len(data)} {hashlib.sha256(data).hexdigest()}")
-            for offset in range(0, len(packed), 1000):
-                print(f"SSIK_REGEN_CHUNK {arm} {offset} {packed[offset:offset + 1000]}")
     if worst_overall[1]:
         print(f"[cpp_emit] --check worst float delta: {worst_overall[1]} -> {worst_overall[2]}")
     if stale:
