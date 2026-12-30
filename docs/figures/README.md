@@ -15,7 +15,8 @@ Each figure has one owner and answers one question:
 
 | Figure | Owner | Question it answers |
 | --- | --- | --- |
-| `page.png` | `README.md`, `docs/web.md` | What does the interactive page show? |
+| `hero.webp`, `hero.jpg` | `README.md` | What does ssik compute, for which arms, and how fast? |
+| `page.png` | `docs/web.md` | What does the interactive page show? |
 | `recovery.svg` | `README.md`, `docs/reliability.md` | What decides whether a solution is found, and whether it is returned? |
 | `artifact-pipeline.svg` | `docs/artifacts.md` | What happens once per robot, and what on every call? |
 | `solution-sets.svg` | `docs/solutions.md` | What does the number of solutions mean for six- and seven-joint arms? |
@@ -69,3 +70,34 @@ image came from ssik `91e30a5`, rendered by headless Chrome 159 on macOS 26.6 (A
 silicon), and its caption read "52 postures here, 8 within the joint limits". Three
 captures on that host gave identical files; another browser or GPU may differ. The
 caption's counts must match.
+
+## The README clip
+
+`hero.webp` is the interactive page in the same 1280 × 800 window, showing each arm in the
+picker's order. Each arm's hand traces a figure eight from its home target and back,
+while the camera swings 10° each way about the vertical. The 7R arms show their postures
+within the joint limits, and the 6R arms show all their branches. A 0.4 s crossfade joins
+each arm to the next, including the loop back to the first. `hero.jpg` is the clip's first
+frame, which the README shows to readers who prefer reduced motion. The README uses absolute,
+commit-pinned asset URLs so the animation works in PR previews and on PyPI; update all three
+hero URLs to the new asset commit when regenerating the clip. Reproduce both from
+the repository root:
+
+```sh
+uv run python scripts/build_web.py --out site
+python -m http.server -d site 8801 &
+node web/hero.mjs http://127.0.0.1:8801/ frames
+uv run python scripts/encode_hero.py frames docs/figures
+```
+
+The recorder steps the page through `window.__page` (in `web/app.js`) one frame at a time
+at 15 frames per second, so the clip does not depend on how fast the host runs. It fails
+on any page error, or if the hand leaves the reach of the joint limits at any frame. The
+loops and camera distance are set in `web/hero.mjs`; at the widest point of every loop,
+the arm and its ghosts stay clear of the page's text. The encoder needs Pillow and
+libwebp's `img2webp`.
+
+The committed clip came from the page at ssik `0a48ad7`, rendered by headless Chrome 159
+on macOS 26.6 (Apple silicon), and encoded at 1024 pixels wide and WebP quality 70 into
+412 frames (27.5 s, 4.8 MiB). The solve time printed under the tally is measured during the
+recording, so a new recording differs there and in the encoder's output bytes.

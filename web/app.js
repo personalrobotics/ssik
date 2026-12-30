@@ -458,6 +458,19 @@ await select(first);
 document.getElementById('loading').remove();
 for (const el of document.querySelectorAll('.chrome')) el.classList.remove('hide');
 stage.start(() => { window.__ready = performance.now(); }); // first interactive frame, for load timing
+// web/hero.mjs records the README clip through this: it picks the arms, moves
+// the hand along a path and turns the camera, one frame at a time.
+window.__page = {
+  select,
+  setShowMode,
+  home: () => ({ p: cur.home.p.toArray(), q: cur.home.q.toArray() }),
+  moveHand(p, q) {
+    gizmo.setTarget(new THREE.Vector3(...p), new THREE.Quaternion(...q));
+    solveAndShow();
+    return !document.getElementById('status').textContent;
+  },
+  stage,
+};
 // Fetch the other arms once the page is idle, so switching is instant.
 const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 500));
 idle(() => { for (const k of Object.keys(ARMS)) if (k !== first) getArm(k); });

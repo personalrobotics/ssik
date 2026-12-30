@@ -30,6 +30,9 @@ stage.start();
 - `ssik_web.cc` is one arm's generated solver as a C ABI, compiled once per arm to `arms/<key>/ssik.wasm`, so the page loads only the solvers of the arms it shows.
 - `solver.js` wraps that ABI in plain arrays.
 - `app.js` is the page itself.
+- `hero.mjs` records the README clip from the page, and `scripts/encode_hero.py` encodes it (see `docs/figures/README.md`).
+- `check_mobile.mjs` checks that the phone arm picker receives a trusted touch at its screen
+  coordinates in portrait and landscape (run against the built page with Chrome).
 - `check.mjs` runs `solver.js` and `viewer/kinematics.js` under Node, so the build can compare them with the Python prebuilts and with MuJoCo.
 
 To show another solver, replace this layer and keep the viewer.
