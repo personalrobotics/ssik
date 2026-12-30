@@ -226,6 +226,35 @@ def test_poe_to_dh_invariant_flange_off_last_axis(alpha6: float) -> None:
     _assert_invariant(replace(kb, joints=joints), seed=3)
 
 
+@pytest.mark.parametrize("alpha6", [0.0, np.pi])
+@pytest.mark.parametrize("epsilon", [0.0, 1e-12, 1e-8, 1e-6, 1e-5, 4e-5, 5e-5])
+@pytest.mark.parametrize("tilt_axis", [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 1.0, 0.0)])
+@pytest.mark.parametrize("flange_d", [0.0, 0.16])
+def test_poe_to_dh_invariant_near_parallel_flange(
+    alpha6: float, epsilon: float, tilt_axis: tuple[float, float, float], flange_d: float
+) -> None:
+    """Small nonzero flange tilts must not produce an invalid terminal DH frame."""
+    rows = [
+        (0.10, np.pi / 2, 0.30),
+        (0.40, 0.0, 0.0),
+        (0.35, 0.0, 0.0),
+        (0.0, np.pi / 2, 0.15),
+        (0.0, -np.pi / 2, 0.10),
+        (0.0, alpha6, flange_d),
+    ]
+    kb = _dh_kb(rows)
+    last = kb.joints[-1]
+    tilt = _rot_axis(np.array(tilt_axis, dtype=np.float64), epsilon)
+    joints = [*kb.joints[:-1], replace(last, T_right=last.T_right @ tilt)]
+    kb = replace(kb, joints=joints)
+    dh = poe_to_dh(kb)
+    rng = np.random.default_rng(0)
+    for _ in range(100):
+        q = rng.uniform(-np.pi, np.pi, size=6)
+        T_dh = dh.t_pre @ _fk_dh(dh.alpha, dh.a, dh.d, q + dh.theta_offset) @ dh.t_post
+        np.testing.assert_allclose(T_dh, _fk_poe(kb, q), atol=1e-12, rtol=0.0)
+
+
 @pytest.mark.parametrize("arm", _PREBUILT_6R)
 def test_poe_to_dh_invariant_prebuilt_arms(arm: str) -> None:
     _assert_invariant(ssik.Manipulator.from_prebuilt(arm).kinbody, seed=5, n=10)

@@ -11,8 +11,8 @@ matches POE FK at theta = q + theta_offset, where
 Frame placement (Spong "Robot Modeling and Control" \u00a73.2):
 
     z_i = axis of joint (i+1) in the world frame at q=0      (i = 0..n-1)
-    z_n = z-axis of the tool flange, or z_{n-1} if one DH step
-          can't reach the flange origin                      (free choice)
+    z_n = z-axis of the tool flange, or a direction parallel to z_{n-1}
+          if needed for a valid/robust terminal DH frame      (free choice)
 
 Frame i origin is at the foot of the common perpendicular between z_{i-1}
 and z_i, on the z_i line. Frame i x-axis points along the common
@@ -259,12 +259,23 @@ def poe_to_dh(kb: KinBody) -> DhWithOffset:
     # instead of ±pi/2 and broke the FK_POE = T_pre @ FK_DH @ T_post invariant
     # by O(1) (#418). Parallel/anti-parallel wrists (all currently shipped RR
     # arms) keep the historical projection, so their DH is unchanged.
+    z_last = z_axes[n - 1]
     z_n = t_home[:3, 2]
     o_n = t_home[:3, 3]
-    z_axes.append(z_n)
-    if abs(_dot3(z_axes[n - 1], z_n)) < 1.0 - 1e-9:
-        cross = _cross3(z_axes[n - 1], z_n)
-        x_axes.append(cross / _norm3(cross))
+    alignment = _dot3(z_last, z_n)
+    cross = _cross3(z_last, z_n)
+    cross_norm = _norm3(cross)
+    if abs(alignment) < 1.0 - 1e-9:
+        x_axes.append(cross / cross_norm)
+    elif cross_norm > 1e-14:
+        # Near-parallel is not parallel: projecting x_prev onto the flange
+        # plane need not give x_n perpendicular to z_last (#761). The
+        # normalized common normal is also ill-conditioned at small angles.
+        # Frame n is free, so choose an exactly parallel/antiparallel z_n
+        # and let t_post carry the small flange tilt. Keep the historical
+        # projection below for axes parallel to roundoff.
+        z_n = z_last.copy() if alignment >= 0.0 else -z_last
+        x_axes.append(x_axes[-1].copy())
     else:
         x_prev = x_axes[-1]
         x_proj = x_prev - _dot3(x_prev, z_n) * z_n
@@ -276,10 +287,10 @@ def poe_to_dh(kb: KinBody) -> DhWithOffset:
             x_proj = ref - _dot3(ref, z_n) * z_n
             x_proj_norm = _norm3(x_proj)
         x_axes.append(x_proj / x_proj_norm)
+    z_axes.append(z_n)
     # One DH step only reaches an origin that is d along z_{n-1} plus a along
     # x_n. If the flange origin is anywhere else, frame n goes on joint n's axis
     # instead and t_post carries the fixed offset to the flange (#757).
-    z_last = z_axes[n - 1]
     delta = o_n - origins[-1]
     along = _dot3(delta, z_last)
     miss = delta - along * z_last - _dot3(delta, x_axes[n]) * x_axes[n]
