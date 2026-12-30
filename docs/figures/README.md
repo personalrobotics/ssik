@@ -78,7 +78,9 @@ picker's order. Each arm's hand traces a figure eight from its home target and b
 while the camera swings 10° each way about the vertical. The 7R arms show their postures
 within the joint limits, and the 6R arms show all their branches. A 0.4 s crossfade joins
 each arm to the next, including the loop back to the first. `hero.jpg` is the clip's first
-frame, which the README shows to readers who prefer reduced motion. Reproduce both from
+frame, which the README shows to readers who prefer reduced motion. The README uses absolute,
+commit-pinned asset URLs so the animation works in PR previews and on PyPI; update all three
+hero URLs to the new asset commit when regenerating the clip. Reproduce both from
 the repository root:
 
 ```sh

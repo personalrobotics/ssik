@@ -119,6 +119,20 @@ jobs:
           echo "em++ $(em++ --version | head -1)"; echo "node $(node --version)"
           uv run python scripts/build_web.py --out _web --menagerie "$RUNNER_TEMP/menagerie"
 
+      - name: Test mobile arm picker
+        timeout-minutes: 5
+        run: |
+          source ~/emsdk/emsdk_env.sh
+          PATH="$(dirname "$EMSDK_NODE"):$PATH"
+          python -m http.server 8801 --bind 127.0.0.1 --directory _web &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for i in {1..50}; do
+            if curl -fsS http://127.0.0.1:8801/ > /dev/null; then break; fi
+            sleep 0.2
+          done
+          CHROME=google-chrome node web/check_mobile.mjs http://127.0.0.1:8801/
+
       - name: Build the docs
         run: uv run --group docs python -m mkdocs build --strict -d _docs
 

@@ -22,9 +22,11 @@ The library ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms, a
 `ssik build` specializes the same pipeline to a new robot from its URDF.
 
 <a href="https://personalrobotics.github.io/ssik/"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/personalrobotics/ssik/main/docs/figures/hero.jpg">
-  <img width="100%" src="https://raw.githubusercontent.com/personalrobotics/ssik/main/docs/figures/hero.webp" alt="The interactive page with each of six arms in turn: the Panda, iiwa 14, Rizon 4, UR5e, YAM and Z1. The hand traces a loop while translucent copies follow every posture that reaches it, blue within the joint limits and red outside them, and the solution count updates at every step.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/personalrobotics/ssik/3f2ed347d0bf3f4a15e0f0e6b7a8391dd517f766/docs/figures/hero.jpg">
+  <img width="100%" src="https://raw.githubusercontent.com/personalrobotics/ssik/3f2ed347d0bf3f4a15e0f0e6b7a8391dd517f766/docs/figures/hero.webp" alt="The interactive page with each of six arms in turn: the Panda, iiwa 14, Rizon 4, UR5e, YAM and Z1. The hand traces a loop while translucent copies follow every posture that reaches it, blue within the joint limits and red outside them, and the solution count updates at every step.">
 </picture></a>
+
+[View the animation directly](https://raw.githubusercontent.com/personalrobotics/ssik/3f2ed347d0bf3f4a15e0f0e6b7a8391dd517f766/docs/figures/hero.webp).
 
 *[The interactive page](https://personalrobotics.github.io/ssik/) solves in the browser.
 Drag the hand of one of six arms, from the Franka Panda to the UR5e, and every posture
