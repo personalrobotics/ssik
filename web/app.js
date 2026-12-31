@@ -51,11 +51,14 @@ const early = window.__early ?? {};
 async function loadSolver(key) {
   const { default: loadSsik } = await import(new URL(`arms/${key}/ssik.js`, location.href).href);
   const wasmBytes = early.key === key ? await early.wasm : null;
-  return createSolver(await loadSsik(wasmBytes ? {
-    // Instantiate from the bytes already downloaded, instead of fetching again.
+  // Compile here so a bad download rejects the load instead of leaving
+  // Emscripten waiting for its success callback.
+  const module = wasmBytes && await WebAssembly.compile(wasmBytes);
+  return createSolver(await loadSsik(module ? {
     instantiateWasm(imports, receive) {
-      WebAssembly.instantiate(wasmBytes, imports).then((r) => receive(r.instance, r.module));
-      return {};
+      const instance = new WebAssembly.Instance(module, imports);
+      receive(instance, module);
+      return instance.exports;
     },
   } : {}));
 }
@@ -92,14 +95,17 @@ function attachChecker(arm) {
 }
 const collides = (q) => !!cur.checker?.collides(q);
 
+async function loadModel(key) {
+  const fetched = early.key === key ? { meta: await early.json, glb: await early.glb } : {};
+  const { meta, glb } = fetched.meta && fetched.glb ? fetched : await fetchArm(`arms/${key}/`);
+  return loadArm(meta, glb);
+}
+
 // One arm: its drawn copies and its ssik state. Loaded once, kept in memory.
 async function loadPageArm(key) {
   const cfg = ARMS[key];
-  const solving = loadSolver(key);
-  const fetched = early.key === key ? { meta: await early.json, glb: await early.glb } : {};
-  const { meta, glb } = fetched.meta && fetched.glb ? fetched : await fetchArm(`arms/${key}/`);
-  const arm = await loadArm(meta, glb);
-  const solver = await solving;
+  const [arm, solver] = await Promise.all([loadModel(key), loadSolver(key)]);
+  const { meta } = arm;
   if (arm.dof !== solver.dof) throw new Error(`${key}: ${arm.dof} joints in arm.json, ssik has ${solver.dof}`);
   // The browser compiles each WebAssembly function on its first call (25 ms
   // for the Rizon 4's, against 3 ms after): pay that here, not in the first
@@ -117,7 +123,12 @@ async function loadPageArm(key) {
 
 const loaded = new Map();
 function getArm(key) {
-  if (!loaded.has(key)) loaded.set(key, loadPageArm(key));
+  if (!loaded.has(key)) {
+    const pending = loadPageArm(key);
+    loaded.set(key, pending);
+    // A failed load, including an idle prefetch, can be retried on selection.
+    pending.catch(() => loaded.delete(key));
+  }
   return loaded.get(key);
 }
 
@@ -304,6 +315,7 @@ for (const b of document.querySelectorAll('#mode button')) b.onclick = () => set
 
 // Step the solid arm to the next solution the view allows (never one outside the limits).
 function cycle() {
+  if (!cur) return;
   const options = cur.all.filter((q) => inLimits(q) && shown(q));
   if (options.length < 2) return;
   const d = (q) => Math.max(...q.map((v, i) => Math.abs(Math.atan2(Math.sin(v - cur.q[i]), Math.cos(v - cur.q[i])))));
@@ -312,8 +324,26 @@ function cycle() {
   show(true);
 }
 
+let selection = 0;
 async function select(key) {
-  const next = await getArm(key);
+  const request = ++selection;
+  let next;
+  try {
+    next = await getArm(key);
+  } catch (error) {
+    if (request !== selection) return;
+    console.error(error);
+    const message = `Could not load ${ARMS[key].label}.`;
+    if (!cur) {
+      document.getElementById('loading').textContent = `${message} Reload to try again.`;
+      return;
+    }
+    armPick.value = cur.key;
+    fitPick();
+    document.getElementById('status').textContent = `${message} Try again.`;
+    return;
+  }
+  if (request !== selection) return; // A newer choice superseded this one.
   if (cur) {
     cur.lastTarget = { p: gizmo.target.position.clone(), q: gizmo.target.quaternion.clone() };
     cur.solid.hide();
@@ -455,9 +485,11 @@ document.body.dataset.mode = mode;
 const asked = new URLSearchParams(location.search).get('arm');
 const first = asked in ARMS ? asked : 'panda';
 await select(first);
-document.getElementById('loading').remove();
-for (const el of document.querySelectorAll('.chrome')) el.classList.remove('hide');
-stage.start(() => { window.__ready = performance.now(); }); // first interactive frame, for load timing
+if (cur) {
+  document.getElementById('loading').remove();
+  for (const el of document.querySelectorAll('.chrome')) el.classList.remove('hide');
+  stage.start(() => { window.__ready = performance.now(); }); // first interactive frame, for load timing
+}
 // web/hero.mjs records the README clip through this: it picks the arms, moves
 // the hand along a path and turns the camera, one frame at a time.
 window.__page = {
