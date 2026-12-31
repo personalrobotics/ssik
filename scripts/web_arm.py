@@ -53,6 +53,30 @@ def _f(a) -> list[float]:
     return [float(x) for x in a]
 
 
+def _geom_pose(model: mujoco.MjModel, g: int) -> tuple[np.ndarray, np.ndarray]:
+    """Body-local pose used by mj_kinematics for a nearly aligned geom."""
+    same = mujoco.mjtSameFrame
+    frame = model.geom_sameframe[g]
+    pos = model.geom_pos[g]
+    if frame == same.mjSAMEFRAME_NONE:
+        return pos, model.geom_quat[g]
+
+    # A rotation-only match keeps the geom's own translation.
+    identity = np.array([1.0, 0.0, 0.0, 0.0])
+    if frame == same.mjSAMEFRAME_BODY:
+        return np.zeros(3), identity
+    if frame == same.mjSAMEFRAME_BODYROT:
+        return pos, identity
+
+    # The inertia frame can itself reuse the body's pose or rotation.
+    body = model.geom_bodyid[g]
+    inertia = model.body_sameframe[body]
+    if frame == same.mjSAMEFRAME_INERTIA:
+        pos = np.zeros(3) if inertia == same.mjSAMEFRAME_BODY else model.body_ipos[body]
+    quat = model.body_iquat[body] if inertia == same.mjSAMEFRAME_NONE else identity
+    return pos, quat
+
+
 def export_arm(
     model: mujoco.MjModel, joints: list[int], out: Path, gltfpack: Path, extra: dict
 ) -> list[int]:
@@ -93,10 +117,11 @@ def export_arm(
             continue
         mat = model.geom_matid[g]
         rgba = model.mat_rgba[mat] if mat >= 0 else model.geom_rgba[g]
+        pos, quat = _geom_pose(model, g)
         geom = {
             "body": int(model.geom_bodyid[g]),
-            "pos": _f(model.geom_pos[g]),
-            "quat": _f(model.geom_quat[g]),
+            "pos": _f(pos),
+            "quat": _f(quat),
             "dark": bool(rgba[:3] @ [0.2126, 0.7152, 0.0722] <= LUMINANCE_DARK),
         }
         if gtype == mujoco.mjtGeom.mjGEOM_MESH:
