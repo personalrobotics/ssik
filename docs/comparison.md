@@ -301,12 +301,18 @@ The table is **measured automatically** by [`scripts/regen_bench.py`](https://gi
 </details>
 
 <details markdown="1">
-<summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (2 arms)</summary>
+<summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (8 arms)</summary>
 
 | Arm (class) | EAIK | ssik |
 |---|---|---|
 | ViperX 300s (Pieper 6R, spherical wrist) | 3 ± 0 µs / FK 9e-16 / 8 sols | 10 ± 0 µs / FK 3e-9 / 8 sols |
 | WidowX 250s (Pieper 6R, spherical wrist) | 4 ± 0 µs / FK 1e-15 / 8 sols | 10 ± 0 µs / FK 9e-9 / 8 sols |
+| WidowX Core (three-parallel 6R) | **refuses** ("classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)") | 40 ± 0 µs / FK 6e-15 / 8 sols |
+| WidowX Pro (three-parallel 6R) | **refuses** ("classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)") | 40 ± 0 µs / FK 6e-15 / 6-8 sols |
+| WidowX Heavy (three-parallel 6R) | **refuses** ("classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)") | 30 ± 0 µs / FK 6e-15 / 8 sols |
+| WidowX AI (three-parallel 6R) | **refuses** ("classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)") | 30 ± 0 µs / FK 6e-15 / 8 sols |
+| Glide Left (three-parallel 6R) | **refuses** ("classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)") | 40 ± 0 µs / FK 5e-15 / 8 sols |
+| Glide Right (three-parallel 6R) | **refuses** ("classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)") | 40 ± 0 µs / FK 6e-15 / 8 sols |
 
 </details>
 <!-- /AUTOGEN -->

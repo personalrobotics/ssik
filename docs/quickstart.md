@@ -24,7 +24,7 @@ sols = franka_panda_ik.solve(T_target)        # every analytical IK branch
 
 ### Shipped prebuilts
 
-The wheel ships <!-- AUTOGEN:arm_count -->83<!-- /AUTOGEN --> prebuilt arms. [Artifacts and prebuilt arms](artifacts.md#use-a-prebuilt-arm-ssikprebuilt) lists each one's module, kinematic class, and base and end-effector links.
+The wheel ships <!-- AUTOGEN:arm_count -->89<!-- /AUTOGEN --> prebuilt arms. [Artifacts and prebuilt arms](artifacts.md#use-a-prebuilt-arm-ssikprebuilt) lists each one's module, kinematic class, and base and end-effector links.
 
 Each prebuilt exposes `BASE_LINK`, `EE_LINK`, `DOF`, `T_HOME` constants so you can verify the baked geometry matches your robot:
 

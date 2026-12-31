@@ -1,0 +1,40 @@
+<mujoco model="wxai_follower">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="base_link" pos="0 0 0" quat="1 0 0 0">
+      <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+      <body name="link_1" pos="0 0 0.05725" quat="1 0 0 0">
+        <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+        <joint name="joint_0" type="hinge" pos="0 0 0" axis="0 0 1" range="-3.05433 3.05433"/>
+        <body name="link_2" pos="0.02 0 0.04625" quat="1 0 0 0">
+          <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+          <joint name="joint_1" type="hinge" pos="0 0 0" axis="0 1 0" range="0 3.14159"/>
+          <body name="link_3" pos="-0.264 0 0" quat="1 0 0 0">
+            <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+            <joint name="joint_2" type="hinge" pos="0 0 0" axis="0 -1 0" range="0 2.35619"/>
+            <body name="link_4" pos="0.245 0 0.06" quat="1 0 0 0">
+              <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+              <joint name="joint_3" type="hinge" pos="0 0 0" axis="0 -1 0" range="-1.5708 1.5708"/>
+              <body name="link_5" pos="0.06775 0 0.0455" quat="1 0 0 0">
+                <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                <joint name="joint_4" type="hinge" pos="0 0 0" axis="0 0 -1" range="-1.5708 1.5708"/>
+                <body name="link_6" pos="0.02895 0 -0.0455" quat="1 0 0 0">
+                  <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                  <joint name="joint_5" type="hinge" pos="0 0 0" axis="1 0 0" range="-3.14159 3.14159"/>
+                  <body name="carriage_right" pos="0.0865 -0.023 0" quat="1 0 0 0">
+                    <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    <joint name="right_carriage_joint" type="slide" pos="0 0 0" axis="0 -1 0" range="0 0.044"/>
+                  </body>
+                  <body name="carriage_left" pos="0.0865 0.023 0" quat="1 0 0 0">
+                    <inertial pos="0 0 0" mass="1" diaginertia="0.01 0.01 0.01"/>
+                    <joint name="left_carriage_joint" type="slide" pos="0 0 0" axis="0 1 0" range="0 0.044"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

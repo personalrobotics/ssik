@@ -324,12 +324,18 @@ preprocessing) and cleaner to ship in production stacks.
 </details>
 
 <details markdown="1">
-<summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (2 arms)</summary>
+<summary><b>Trossen</b>: <code>ssik.prebuilt.trossen</code> (8 arms)</summary>
 
 | Arm | Solver | Build time | Artifact size |
 |---|---|:---:|:---:|
 | `viperx300s_ik` | `ikgeo.spherical_two_parallel` | <1 s | ~20 KB |
 | `widowx250s_ik` | `ikgeo.spherical_two_parallel` | <1 s | ~20 KB |
+| `widowx_core_ik` | `ikgeo.three_parallel` | <1 s | ~34 KB |
+| `widowx_pro_ik` | `ikgeo.three_parallel` | <1 s | ~34 KB |
+| `widowx_heavy_ik` | `ikgeo.three_parallel` | <1 s | ~34 KB |
+| `widowx_ai_ik` | `ikgeo.three_parallel` | <1 s | ~34 KB |
+| `glide_left_ik` | `ikgeo.three_parallel` | <1 s | ~36 KB |
+| `glide_right_ik` | `ikgeo.three_parallel` | <1 s | ~36 KB |
 
 </details>
 <!-- /AUTOGEN -->

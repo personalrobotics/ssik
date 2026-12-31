@@ -3070,3 +3070,196 @@ sols_max = 72
 [arms.rx75s_right_ik.eaik]
 supported = false
 refusal = "Currently, only 1-6R robots are solvable with EAIK"
+
+[arms.widowx_core_ik]
+display_name = "Trossen WidowX Core"
+short_name = "WidowX Core"
+vendor = "trossen"
+fixture = "widowx_core_ik.xml"
+fixture_kind = "mjcf"
+fixture_source = "TrossenRobotics/trossen_arm_mujoco @ e836cd3 (wxcore/wxcore.xml, BSD-3-Clause)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false
+build_time_sec = 1
+artifact_size_kb = 34
+sample_q = [0.765, 0.942, 0.125, -1.43, 0.929, 1.58]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.widowx_core_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.04
+ms_ci95 = 0.00
+max_fk = 6.1e-15
+sols_min = 8
+sols_max = 8
+
+[arms.widowx_core_ik.eaik]
+supported = false
+refusal = "classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)"
+[arms.widowx_pro_ik]
+display_name = "Trossen WidowX Pro"
+short_name = "WidowX Pro"
+vendor = "trossen"
+fixture = "widowx_pro_ik.xml"
+fixture_kind = "mjcf"
+fixture_source = "TrossenRobotics/trossen_arm_mujoco @ e836cd3 (wxpro/wxpro.xml, BSD-3-Clause)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false
+build_time_sec = 1
+artifact_size_kb = 34
+sample_q = [0.765, 0.942, 0.125, -1.43, 0.929, 1.58]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.widowx_pro_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.04
+ms_ci95 = 0.00
+max_fk = 5.6e-15
+sols_min = 6
+sols_max = 8
+
+[arms.widowx_pro_ik.eaik]
+supported = false
+refusal = "classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)"
+[arms.widowx_heavy_ik]
+display_name = "Trossen WidowX Heavy"
+short_name = "WidowX Heavy"
+vendor = "trossen"
+fixture = "widowx_heavy_ik.xml"
+fixture_kind = "mjcf"
+fixture_source = "TrossenRobotics/trossen_arm_mujoco @ e836cd3 (wxheavy/wxheavy.xml, BSD-3-Clause)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false
+build_time_sec = 1
+artifact_size_kb = 34
+sample_q = [0.789, 1.04, 0.154, -1.52, 0.984, 1.66]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.widowx_heavy_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.03
+ms_ci95 = 0.00
+max_fk = 6.2e-15
+sols_min = 8
+sols_max = 8
+
+[arms.widowx_heavy_ik.eaik]
+supported = false
+refusal = "classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)"
+[arms.widowx_ai_ik]
+display_name = "Trossen WidowX AI"
+short_name = "WidowX AI"
+vendor = "trossen"
+fixture = "widowx_ai_ik.xml"
+fixture_kind = "mjcf"
+fixture_source = "TrossenRobotics/trossen_arm_mujoco @ e836cd3 (wxai/wxai_follower.xml, BSD-3-Clause)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false
+build_time_sec = 1
+artifact_size_kb = 34
+sample_q = [0.837, 0.848, 0.097, -1.52, 0.984, 2.59]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.widowx_ai_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.03
+ms_ci95 = 0.00
+max_fk = 6.1e-15
+sols_min = 8
+sols_max = 8
+
+[arms.widowx_ai_ik.eaik]
+supported = false
+refusal = "classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)"
+[arms.glide_left_ik]
+display_name = "Trossen Glide Left"
+short_name = "Glide Left"
+vendor = "trossen"
+fixture = "glide_left_ik.xml"
+fixture_kind = "mjcf"
+fixture_source = "TrossenRobotics/trossen_arm_mujoco @ e836cd3 (glide_left/glide_left.xml, BSD-3-Clause)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false
+build_time_sec = 1
+artifact_size_kb = 36
+sample_q = [0.861, 0.848, 0.097, -1.52, 0.984, 2.59]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.glide_left_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.04
+ms_ci95 = 0.00
+max_fk = 5.1e-15
+sols_min = 8
+sols_max = 8
+
+[arms.glide_left_ik.eaik]
+supported = false
+refusal = "classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)"
+[arms.glide_right_ik]
+display_name = "Trossen Glide Right"
+short_name = "Glide Right"
+vendor = "trossen"
+fixture = "glide_right_ik.xml"
+fixture_kind = "mjcf"
+fixture_source = "TrossenRobotics/trossen_arm_mujoco @ e836cd3 (glide_right/glide_right.xml, BSD-3-Clause)"
+base_link = "base_link"
+ee_link = "link_6"
+dof = 6
+solver = "ikgeo.three_parallel"
+tier = 0
+kinematic_class = "three-parallel 6R (UR-class)"
+short_class = "three-parallel 6R"
+class_tags = ["three-parallel", "6R", "Pieper"]
+slow_build = false
+build_time_sec = 1
+artifact_size_kb = 36
+sample_q = [0.861, 0.848, 0.097, -1.52, 0.984, 2.59]
+fk_ceiling_fuzz = 1e-09  # from the validation smoke (~10x worst FK)
+platform_drift = false
+
+[arms.glide_right_ik.bench]  # filled by scripts/regen_bench.py
+ms_mean = 0.04
+ms_ci95 = 0.00
+max_fk = 6.2e-15
+sols_min = 8
+sols_max = 8
+
+[arms.glide_right_ik.eaik]
+supported = false
+refusal = "classifies as 6R-THREE_INNER_PARALLEL but returns FK-incorrect solutions (max FK 3e+00)"
