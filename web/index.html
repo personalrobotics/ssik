@@ -61,10 +61,17 @@
   #elbow input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 5px rgba(47,91,211,0.15); }
   #elbow.off { opacity: 0; } #elbow.off input { pointer-events: none; }
 
-  /* Keep the full arm roster in a native select at every screen size. */
-  #arms { left: 48px; bottom: 40px; }
-  #arms .tag { font: 500 10px 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: var(--muted); }
-  #arms .pick { display: flex; align-items: baseline; gap: 10px; }
+  /* The arm picker: the names in two groups, 7R and 6R, side by side (stacked
+     on narrower screens); phones get a native menu (.pick) instead. */
+  #arms { left: 48px; bottom: 40px; display: flex; gap: 40px; align-items: baseline; }
+  #arms .group { display: flex; gap: 22px; align-items: baseline; }
+  #arms .group::before, #arms .tag { font: 500 10px 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: var(--muted); }
+  #arms .group::before { content: attr(data-tag); margin-right: -6px; }
+  #arms button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted);
+    font: 400 28px 'Instrument Serif', serif; transition: color 0.2s; }
+  #arms button:hover { color: var(--ink); }
+  #arms button.on { color: var(--ink); text-decoration: underline; text-underline-offset: 8px; text-decoration-thickness: 1px; }
+  #arms .pick { display: none; align-items: baseline; gap: 10px; }
   #arms .sel { position: relative; }
   #arms select { -webkit-appearance: none; appearance: none; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; background: none;
     font: 400 24px 'Instrument Serif', serif; color: var(--ink); min-height: 44px; padding: 4px 22px 2px 0; margin: 0; cursor: pointer; }
@@ -93,8 +100,8 @@
     footer { max-width: 240px; } /* leave room for the buttons beside it */
     #elbow input { height: 40px; }
     /* Finger-sized hit areas without moving anything. */
-    .links a, #mode button { position: relative; }
-    .links a::before, #mode button::before { content: ''; position: absolute; inset: -10px -6px; }
+    .links a, #mode button, #arms button { position: relative; }
+    .links a::before, #mode button::before, #arms button::before { content: ''; position: absolute; inset: -10px -6px; }
     #elbow input::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -13px; }
     #elbow input::-moz-range-thumb { width: 26px; height: 26px; }
   }
@@ -104,6 +111,8 @@
     :root { --frame: auto; }
     header { max-width: 380px; } h1 { font-size: 54px; } .lede { max-width: 340px; }
     #tally { max-width: 330px; } #note { max-width: 290px; }
+    #arms { flex-direction: column; gap: 4px; }
+    #elbow { bottom: 132px; } /* above the stacked arm groups */
   }
 
   /* Phones held upright: the header on top, one panel at the bottom, the arm between. */
@@ -133,13 +142,14 @@
     #elbow { grid-area: elbow; }
     #elbow label { margin-bottom: 0; font-size: 9px; }
     #arms { grid-area: arms; }
+    #arms .group { display: none; } #arms .pick { display: flex; }
     #tools { grid-area: tools; }
     footer { grid-area: foot; text-align: left; font-size: 11px; }
     footer .keys { display: none; }
     body:not([data-mode=all]):not([data-collision=on]) footer .legend { display: none; }
     body:not([data-swing]) #elbow { display: none; }
   }
-  @media (max-width: 520px) and (min-height: 501px) {
+  @media (max-width: 430px) and (min-height: 501px) {
     .links a[href="docs/quickstart/"] { display: none; }
     #panel { grid-template-areas: "tally tally" "elbow elbow" "arms arms" "tools tools" "foot foot"; }
     #tools { justify-content: flex-start; }
@@ -155,6 +165,7 @@
     .links { margin-top: 0; display: flex; flex-direction: column; align-items: flex-start; }
     .links a { margin: 0; border: 0; padding: 7px 0; text-decoration: underline; text-underline-offset: 4px; }
     #arms { left: calc(16px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); }
+    #arms .group { display: none; } #arms .pick { display: flex; }
 
     #panel { display: grid; position: fixed; top: 0; bottom: 0; right: 0; width: min(320px, 38vw); align-content: end;
       grid-template-areas: "tally" "elbow" "tools" "foot"; gap: 10px;

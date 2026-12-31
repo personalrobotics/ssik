@@ -28,7 +28,7 @@ A six-joint arm's complete solution set takes <!-- AUTOGEN:solve_time_6r -->10â€
 ## Where to go next
 
 The [interactive page](https://personalrobotics.github.io/ssik/) shows every solution for
-fourteen arms, including the Franka Panda and Trossen WidowX Core, as you drag the hand. To use the library:
+six arms, from the Franka Panda to the UR5e, as you drag the hand. To use the library:
 
 | Task | Document |
 | --- | --- |

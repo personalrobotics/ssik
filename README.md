@@ -29,7 +29,7 @@ The library ships <!-- AUTOGEN:arm_count -->89<!-- /AUTOGEN --> prebuilt arms, a
 [View the animation directly](https://raw.githubusercontent.com/personalrobotics/ssik/3f2ed347d0bf3f4a15e0f0e6b7a8391dd517f766/docs/figures/hero.webp).
 
 *[The interactive page](https://personalrobotics.github.io/ssik/) solves in the browser.
-Drag the hand of one of fourteen arms, from the Franka Panda to the WidowX Core, and every posture
+Drag the hand of one of six arms, from the Franka Panda to the UR5e, and every posture
 that reaches it is drawn as a ghost: all branches, those within the joint limits, or those also free of
 self-collision.*
 
@@ -155,7 +155,7 @@ its measured speed and accuracy in [Arm coverage](https://personalrobotics.githu
 | Self-motion of 7R arms as continuous curves (`ssik.chart`) | Implemented for spherical-shoulder and SRS 7R arms, and UR-class 6R | [Solutions](https://personalrobotics.github.io/ssik/docs/solutions/#the-redundant-arms-other-answers-self-motion-charts) |
 | Native C++ backend, and header-only C++ solvers | Implemented; the default in the Linux and macOS wheels | [Tuning](https://personalrobotics.github.io/ssik/docs/tuning/), [C++](https://personalrobotics.github.io/ssik/docs/cpp/) |
 | Streaming IK and teleoperation (`ssik.Tracker`, `ssik.teleop`) | Implemented | [Teleoperation](https://personalrobotics.github.io/ssik/docs/teleop/) |
-| Interactive page, with the self-collision check from MuJoCo | Fourteen arms including the Trossen WidowX, ViperX and Glide families | [The interactive page](https://personalrobotics.github.io/ssik/docs/web/) |
+| Interactive page, with the self-collision check from MuJoCo | Implemented for six arms: Panda, iiwa 14, Rizon 4, UR5e, YAM and Z1 | [The interactive page](https://personalrobotics.github.io/ssik/docs/web/) |
 | A MoveIt `KinematicsBase` plugin | Planned ([#493](https://github.com/personalrobotics/ssik/issues/493)) | [C++](https://personalrobotics.github.io/ssik/docs/cpp/) |
 | Collision checking against the environment | Out of scope; use FCL, MuJoCo, or a planner | |
 

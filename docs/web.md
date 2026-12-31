@@ -9,27 +9,14 @@ Drag the hand, and the set is solved again on every movement.
 
 ## What it shows
 
-The picker groups fourteen arms by joint count.
+The page has six arms, in two groups that show the two kinds of answer.
 
-The six-joint arms include the **Universal Robots UR5e**, **I2RT YAM**, **Unitree Z1**
-and the Trossen models below. For an ordinary reachable pose the page draws up to
-eight distinct solutions. Their joint limits decide how many of them the arm can use:
+The six-joint arms, the **Universal Robots UR5e**, the **I2RT YAM** and the **Unitree
+Z1**, have finitely many solutions at a reachable pose, up to eight for their geometries,
+and the page draws each one. Their joint limits decide how many of them the arm can use:
 every joint of the UR5e turns at least half a turn each way, so all of its solutions are
 within its limits, while the YAM's and the Z1's shoulders and elbows bend in only one
 direction, so usually just one of theirs is.
-
-Choose a Trossen arm below to open it directly. The viewer solves for the wrist and
-holds the gripper fingers or handle trigger fixed.
-
-- [WidowX Core](https://personalrobotics.github.io/ssik/?arm=wxcore),
-  [WidowX Pro](https://personalrobotics.github.io/ssik/?arm=wxpro),
-  [WidowX Heavy](https://personalrobotics.github.io/ssik/?arm=wxheavy) and
-  [WidowX AI](https://personalrobotics.github.io/ssik/?arm=wxai) have three parallel joint axes.
-- [WidowX 250s](https://personalrobotics.github.io/ssik/?arm=wx250s) and
-  [ViperX 300s](https://personalrobotics.github.io/ssik/?arm=vx300s) have spherical wrists.
-- [Glide Left](https://personalrobotics.github.io/ssik/?arm=glide_left) and
-  [Glide Right](https://personalrobotics.github.io/ssik/?arm=glide_right) are passive leader arms
-  used for teleoperation.
 
 The seven-joint arms, the **Franka Panda**, the **KUKA LBR iiwa 14** and the **Flexiv
 Rizon 4**, can swing their elbows while the hand holds still, so their solutions are
@@ -62,11 +49,9 @@ a desktop, the keys listed at the bottom of the page do the same.
 Nothing on the page is precomputed. ssik's generated C++ solver for each arm is compiled
 to its own WebAssembly module, and every movement of the handle calls it, as a Python
 program would call `solve()`. The page downloads the solver of the arm it shows first,
-and loads other arms on demand. The viewer poses models from
-[MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) and
-[Trossen Robotics](https://github.com/TrossenRobotics/trossen_arm_mujoco/tree/e836cd308ad6e741597b27407623f16ac315d501/src/trossen_arm_mujoco/assets)
-with a small JavaScript forward-kinematics routine. The Trossen Core, Pro, Heavy and
-Glide models use provisional convex hulls for collision checks. Menagerie rounds some arms' dimensions (the
+and the others once it is ready. The arms are drawn from the
+[MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) models, posed by a
+small JavaScript forward-kinematics routine. Menagerie rounds some arms' dimensions (the
 UR5e's to the millimetre), so before an arm is exported each of its joint axes is moved
 onto the axis ssik solves for, by at most 2 mm and 0.1°; the drawn arm is then the solved
 arm, and `check.json` records each arm's largest move. The collision-free view uses MuJoCo's own
@@ -85,7 +70,7 @@ browser code agrees with the Python library and with MuJoCo:
 - the JavaScript forward kinematics against MuJoCo, for every drawn part, to 1e-9;
 - the browser collision check against Python MuJoCo on the same collision model, with
   the same number of penetrating contacts at thousands of random postures per arm;
-- that collision model against the full source model, with the same verdict,
+- that collision model against the full Menagerie model, with the same verdict,
   colliding or free, at every one of those postures. The model keeps only the collision
   geometry, and only the outer hull of each mesh, which is all MuJoCo collides; the
   number of contacts can differ where the hull's faces are merged differently;
@@ -97,9 +82,7 @@ The results are published with the page as
 ## Building and reusing it
 
 ```sh
-git clone --no-checkout https://github.com/TrossenRobotics/trossen_arm_mujoco.git trossen
-git -C trossen checkout --detach e836cd308ad6e741597b27407623f16ac315d501
-uv run python scripts/build_web.py --out site --trossen trossen
+uv run python scripts/build_web.py --out site
 python -m http.server -d site 8000   # then open http://localhost:8000/
 ```
 

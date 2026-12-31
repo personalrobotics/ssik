@@ -102,20 +102,12 @@ jobs:
         run: |
           read -r -a pin < <(uv run python -c "
           import sys; sys.path.insert(0, 'scripts'); import build_web as b
-          print(b.MENAGERIE_COMMIT, *sorted({r.split('/')[0] for _, _, r, _ in b.MENAGERIE_ARMS.values()}))")
+          print(b.MENAGERIE_COMMIT, *sorted({r.split('/')[0] for _, _, r, _ in b.ARMS.values()}))")
           git init -q "$RUNNER_TEMP/menagerie"
           cd "$RUNNER_TEMP/menagerie"
           git remote add origin https://github.com/google-deepmind/mujoco_menagerie.git
           git sparse-checkout set "${pin[@]:1}"
           git fetch -q --depth 1 --filter=blob:none origin "${pin[0]}"
-          git checkout -q FETCH_HEAD
-
-      - name: Fetch Trossen arm models
-        run: |
-          pin=$(uv run python -c "import sys; sys.path.insert(0, 'scripts'); import build_web as b; print(b.TROSSEN_COMMIT)")
-          git init -q "$RUNNER_TEMP/trossen"
-          cd "$RUNNER_TEMP/trossen"
-          git fetch -q --depth 1 https://github.com/TrossenRobotics/trossen_arm_mujoco.git "$pin"
           git checkout -q FETCH_HEAD
 
       - name: Build the interactive page
@@ -125,7 +117,7 @@ jobs:
           # emsdk_env only sets EMSDK_NODE; put that Node ahead of the runner's.
           PATH="$(dirname "$EMSDK_NODE"):$PATH"
           echo "em++ $(em++ --version | head -1)"; echo "node $(node --version)"
-          uv run python scripts/build_web.py --out _web --menagerie "$RUNNER_TEMP/menagerie" --trossen "$RUNNER_TEMP/trossen"
+          uv run python scripts/build_web.py --out _web --menagerie "$RUNNER_TEMP/menagerie"
 
       - name: Test mobile arm picker
         timeout-minutes: 5

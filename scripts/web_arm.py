@@ -93,25 +93,10 @@ def export_arm(
             continue
         mat = model.geom_matid[g]
         rgba = model.mat_rgba[mat] if mat >= 0 else model.geom_rgba[g]
-        # mj_kinematics reuses the body or inertia frame for nearly aligned
-        # geoms. Export the frame it actually uses (e.g. the WidowX Heavy's
-        # shoulder mesh), not the slightly different raw mesh rotation.
-        frame = model.geom_sameframe[g]
-        body = model.geom_bodyid[g]
-        same = mujoco.mjtSameFrame
-        pos, quat = model.geom_pos[g], model.geom_quat[g]
-        if frame in (same.mjSAMEFRAME_BODY, same.mjSAMEFRAME_BODYROT):
-            quat = [1.0, 0.0, 0.0, 0.0]
-            if frame == same.mjSAMEFRAME_BODY:
-                pos = [0.0, 0.0, 0.0]
-        elif frame in (same.mjSAMEFRAME_INERTIA, same.mjSAMEFRAME_INERTIAROT):
-            quat = model.body_iquat[body]
-            if frame == same.mjSAMEFRAME_INERTIA:
-                pos = model.body_ipos[body]
         geom = {
-            "body": int(body),
-            "pos": _f(pos),
-            "quat": _f(quat),
+            "body": int(model.geom_bodyid[g]),
+            "pos": _f(model.geom_pos[g]),
+            "quat": _f(model.geom_quat[g]),
             "dark": bool(rgba[:3] @ [0.2126, 0.7152, 0.0722] <= LUMINANCE_DARK),
         }
         if gtype == mujoco.mjtGeom.mjGEOM_MESH:

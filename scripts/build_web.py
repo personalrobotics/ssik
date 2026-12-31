@@ -23,7 +23,7 @@ The page is two layers, so the viewer can be reused without ssik:
   solver.js wraps them; app.js is the page, bundled with three.js and the viewer into
   ``app.js`` by esbuild.
 
-Each arm comes from Menagerie or Trossen at a pinned commit, and its kinematics must
+Each arm comes from Menagerie at the pinned commit, and its kinematics must
 match the ssik prebuilt's to 1e-9 (see build_live_scenes.check_kinematics), or
 it is refused. Its arm.json also carries ssik's tool offset and a home pose.
 
@@ -41,7 +41,7 @@ The build then checks, under Node:
   number of penetrating contacts at every one of N_COLLIDE random in-limit
   postures per arm, of which at least MIN_COLLIDING must collide; and
   collision.mjb (collision geoms only, meshes cut to their convex hulls)
-  against the full source model: the same verdict, colliding or free, at
+  against the full Menagerie model: the same verdict, colliding or free, at
   every one (the contact count can differ where the hull's faces merge
   differently);
 - the first-view download (page, bundle, ssik, one arm, fonts) against a gzip
@@ -80,11 +80,10 @@ import web_arm
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 MENAGERIE_COMMIT = "feadf76d42f8a2162426f7d226a3b539556b3bf5"
-TROSSEN_COMMIT = "e836cd308ad6e741597b27407623f16ac315d501"
-# key: (self-motion charts, prebuilt, model, home q in ssik's joint order).
+# key: (self-motion charts, prebuilt, Menagerie model, home q in ssik's joint order).
 # The charts are the ssik_cpp/chart.hpp family ssik_web.cc builds for the arm
 # (SSIK_ARM_CHARTS): 0 none, 1 spherical shoulder, 2 SRS.
-MENAGERIE_ARMS = {
+ARMS = {
     "z1": (0, "z1_ik", "unitree_z1/z1.xml", [0.0, 1.2, -1.3, 0.1, 0.0, 0.0]),
     "panda": (
         1,
@@ -106,28 +105,7 @@ MENAGERIE_ARMS = {
         "universal_robots_ur5e/ur5e.xml",
         [0.0, -1.57, 1.57, -1.57, -1.57, 0.0],
     ),
-    "wx250s": (0, "widowx250s_ik", "trossen_wx250s/wx250s.xml", [0.0, 0.2, -0.6, 0.2, 0.9, 0.0]),
-    "vx300s": (0, "viperx300s_ik", "trossen_vx300s/vx300s.xml", [0.0, 0.2, -0.6, 0.2, 0.9, 0.0]),
 }
-TROSSEN_ARMS = {
-    "wxcore": (0, "widowx_core_ik", "wxcore/wxcore.xml", [0.0, 2.0, 1.7, -0.8, 0.2, 0.0]),
-    "wxpro": (0, "widowx_pro_ik", "wxpro/wxpro.xml", [0.0, 2.0, 1.7, -0.8, 0.2, 0.0]),
-    "wxheavy": (0, "widowx_heavy_ik", "wxheavy/wxheavy.xml", [0.0, 2.0, 1.7, -0.8, 0.2, 0.0]),
-    "wxai": (0, "widowx_ai_ik", "wxai/wxai_follower.xml", [0.0, 2.0, 1.7, -0.8, 0.2, 0.0]),
-    "glide_left": (
-        0,
-        "glide_left_ik",
-        "glide_left/glide_left.xml",
-        [0.0, 2.0, 1.7, -0.5, 0.2, 0.0],
-    ),
-    "glide_right": (
-        0,
-        "glide_right_ik",
-        "glide_right/glide_right.xml",
-        [0.0, 2.0, 1.7, -0.5, 0.2, 0.0],
-    ),
-}
-ARMS = MENAGERIE_ARMS | TROSSEN_ARMS
 EXPORTS = [
     "ssik_solve",
     "ssik_dof",
@@ -204,12 +182,12 @@ def freeze_other_joints(spec: mujoco.MjSpec, keep: list[str]) -> None:
 
 
 def export_arm(
-    key: str, menagerie: Path, out: Path, trossen: Path
+    key: str, menagerie: Path, out: Path
 ) -> tuple[mujoco.MjModel, list[int], list[int], list[dict]]:
     """Write arms/<key>/ for the viewer; return the model, its joints, its drawn geoms and
     the snap's moves.
 
-    The source model is first snapped to the ssik prebuilt (web_arm.snap_joints):
+    The Menagerie model is first snapped to the ssik prebuilt (web_arm.snap_joints):
     each joint axis is moved onto the prebuilt's, by at most SNAP_SHIFT and
     SNAP_TILT, so the drawn arm is the solved arm. Menagerie rounds some arms'
     dimensions (the UR5e's to the millimetre); the move is recorded in check.json.
@@ -220,24 +198,10 @@ def export_arm(
     """
     _, prebuilt, rel, home = ARMS[key]
     m = importlib.import_module(f"ssik.prebuilt.{prebuilt}")
-    if key in TROSSEN_ARMS:
-        folder = trossen / "src/trossen_arm_mujoco/assets"
-        source = f"TrossenRobotics/trossen_arm_mujoco {rel} @ {TROSSEN_COMMIT[:7]}"
-    else:
-        folder = menagerie
-        source = f"MuJoCo Menagerie {rel} @ {MENAGERIE_COMMIT[:7]}"
-    spec = mujoco.MjSpec.from_file(str(folder / rel))
+    spec = mujoco.MjSpec.from_file(str(menagerie / rel))
     joints = scenes.MenagerieFk(spec.compile(), m.DOF).joints
     model = spec.compile()
     names = [mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j) for j in joints]
-    # Zero is outside both X-Series finger ranges. Fix the opposing slides
-    # halfway open, in their bodies' local axes, before dropping the joints.
-    if key in ("wx250s", "vx300s"):
-        for finger in ("left_finger", "right_finger"):
-            slide = spec.joint(finger)
-            offset = np.empty(3)
-            mujoco.mju_rotVecQuat(offset, slide.axis, slide.parent.quat)
-            slide.parent.pos += offset * np.mean(slide.range)
     freeze_other_joints(spec, names)
     base_id = int(model.body_parentid[model.jnt_bodyid[joints[0]]])
     if base_id == 0 or model.body_parentid[base_id] != 0:
@@ -255,19 +219,16 @@ def export_arm(
     if not scenes._in_limits(m, q):
         raise SystemExit(f"{key}: home q is outside the joint limits")
     extra = {
-        "source": f"{source}, joints snapped to ssik's {prebuilt}",
+        "source": (
+            f"MuJoCo Menagerie {rel} @ {MENAGERIE_COMMIT[:7]}, joints snapped to ssik's {prebuilt}"
+        ),
         "tool": tool.ravel().tolist(),
         "home_q": q.tolist(),
         "home_T": np.asarray(m.fk(q)).ravel().tolist(),
     }
     gltfpack = WEB / "node_modules/.bin/gltfpack"
-    dest = out / "arms" / key
-    drawn = web_arm.export_arm(model, mfk.joints, dest, gltfpack, extra)
-    web_arm.export_collision(spec, mfk.joints, dest)
-    if key in TROSSEN_ARMS:
-        shutil.copyfile(trossen / "LICENSE", dest / "LICENSE.txt")
-    elif key in ("wx250s", "vx300s"):
-        shutil.copyfile((menagerie / rel).parent / "LICENSE", dest / "LICENSE.txt")
+    drawn = web_arm.export_arm(model, mfk.joints, out / "arms" / key, gltfpack, extra)
+    web_arm.export_collision(spec, mfk.joints, out / "arms" / key)
     return model, mfk.joints, drawn, moves
 
 
@@ -293,7 +254,6 @@ def compile_wasm(out: Path) -> None:
     """Compile ssik_web.cc once per arm, into arms/<key>/ssik.{js,wasm}, in parallel."""
     eigen = fetch_eigen.ensure_eigen()
     jobs = {}
-    failed = []
     for key, (charts, prebuilt, _, _) in ARMS.items():
         m = importlib.import_module(f"ssik.prebuilt.{prebuilt}")
         cmd = [
@@ -311,12 +271,7 @@ def compile_wasm(out: Path) -> None:
             "-sSTACK_SIZE=512KB",
         ]  # fmt: skip
         jobs[key] = subprocess.Popen(cmd)
-        # Bound peak compiler memory as the picker grows.
-        if len(jobs) >= 4:
-            oldest = next(iter(jobs))
-            if jobs.pop(oldest).wait() != 0:
-                failed.append(oldest)
-    failed.extend(key for key, job in jobs.items() if job.wait() != 0)
+    failed = [key for key, job in jobs.items() if job.wait() != 0]
     if failed:
         raise SystemExit(f"em++ failed for {', '.join(failed)}")
     for key in ARMS:
@@ -560,17 +515,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, required=True, help="site directory (must not exist)")
     ap.add_argument("--menagerie", type=Path, default=scenes.MENAGERIE)
-    ap.add_argument("--trossen", type=Path, default=scenes.MENAGERIE.parent / "trossen_arm_mujoco")
     args = ap.parse_args()
     if args.out.exists():
         raise SystemExit(f"{args.out} exists; pass a new directory")
-    for repo, pin in [(args.menagerie, MENAGERIE_COMMIT), (args.trossen, TROSSEN_COMMIT)]:
-        head = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "HEAD"],
-            check=True, capture_output=True, text=True,
-        ).stdout.strip()  # fmt: skip
-        if head != pin:
-            raise SystemExit(f"{repo} is {head}, expected {pin}")
+    head = subprocess.run(
+        ["git", "-C", str(args.menagerie), "rev-parse", "HEAD"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()  # fmt: skip
+    if head != MENAGERIE_COMMIT:
+        raise SystemExit(f"Menagerie at {args.menagerie} is {head}, not {MENAGERIE_COMMIT}")
 
     out = args.out
     out.mkdir(parents=True)
@@ -580,7 +533,7 @@ def main() -> None:
     shutil.copyfile(WEB / "index.html", out / "index.html")
     copy_fonts(out)
     bundle(out)
-    kin = {key: export_arm(key, args.menagerie, out, args.trossen) for key in ARMS}
+    kin = {key: export_arm(key, args.menagerie, out) for key in ARMS}
     compile_wasm(out)
     compile_collide(out)
     report = check_site(out, kin)
